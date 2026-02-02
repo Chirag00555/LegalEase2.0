@@ -3,7 +3,7 @@ import User from "../src/models/User.model.js";
 import LawyerProfile from "../src/models/lawyer/LawyerProfile.model.js";
 
 const MONGO_URI =
-  "mongodb+srv://<db_username>:<db_password>@cluster0.we2ztfn.mongodb.net/legalease";
+  "";
 
 const lawyersData = [
   {
