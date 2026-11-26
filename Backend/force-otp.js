@@ -1,8 +1,19 @@
 import mongoose from "mongoose";
 import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import dotenv from "dotenv";
 
-// Hardcoded URI from .env to avoid config issues
-const URI = "mongodb+srv://<db_username>:<db_password>@cluster0.we2ztfn.mongodb.net/?appName=Cluster0";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, ".env") });
+
+const URI = process.env.MONGO_URI;
+
+if (!URI) {
+    console.error("MONGO_URI is not defined in environment variables. Please check your .env file.");
+    process.exit(1);
+}
 
 const run = async () => {
     try {

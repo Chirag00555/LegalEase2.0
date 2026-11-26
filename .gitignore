@@ -48,3 +48,6 @@ Thumbs.db
 # Seed / temp files
 # ========================
 Backend/seed/
+FORCE_OTP*.txt
+Backend/FORCE_OTP*.txt
+
