@@ -12,7 +12,7 @@ export const analyzeCaseWithGroq = async ({ title, description, location }) => {
   // console.log("API Key length:", process.env.GROQ_API_KEY?.length);
 
   try {
-    // Using Llama 3.3 70B - extremely fast and powerful, completely free
+    // Using OpenAI GPT-OSS 20B on Groq
     const chatCompletion = await groq.chat.completions.create({
       messages: [
         {
@@ -69,7 +69,7 @@ Location: ${location?.city || ""}, ${location?.state || ""}`
       throw new Error("Invalid Groq API key. Please check your GROQ_API_KEY in .env file. Get a free key at https://console.groq.com/keys", { cause: error });
     }
     if (error.message?.includes("model")) {
-      throw new Error("Invalid model name. The model 'llama-3.3-70b-versatile' may not be available.", { cause: error });
+      throw new Error("Invalid model name. The model 'openai/gpt-oss-20b' may not be available.", { cause: error });
     }
     if (error.message?.includes("rate limit")) {
       throw new Error("Rate limit exceeded. Please wait a moment and try again.", { cause: error });
