@@ -1,18 +1,58 @@
 import { useState, useRef, useEffect } from "react";
 import { sendMessage } from "../services/chatbot.api";
 
+/**
+ * Citations block — renders the Constitution passages that backed the AI answer.
+ * Clearly distinguishes retrieved legal text from the AI's explanation.
+ */
+function CitationsBlock({ citations }) {
+  const [open, setOpen] = useState(false);
+  if (!citations || citations.length === 0) return null;
+
+  return (
+    <div className="mt-2 border border-blue-200 rounded-lg bg-blue-50 text-xs">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="w-full text-left px-3 py-2 font-medium text-blue-700 hover:bg-blue-100 rounded-lg transition-colors flex justify-between items-center"
+      >
+        <span>📜 Sources — Constitution of India ({citations.length} passage{citations.length !== 1 ? "s" : ""})</span>
+        <span>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <ul className="px-3 pb-3 space-y-2">
+          {citations.map((c, i) => (
+            <li key={i} className="bg-white border border-blue-200 rounded p-2 text-blue-900">
+              <div className="font-semibold">
+                {c.raw ?? c.sourceName ?? "Constitution of India"}
+              </div>
+              {c.excerpt && (
+                <blockquote className="mt-1 pl-2 border-l-2 border-blue-300 text-gray-700 whitespace-pre-wrap">
+                  {c.excerpt}
+                </blockquote>
+              )}
+            </li>
+          ))}
+          <li className="text-gray-500 italic pt-1">
+            Retrieved source text above is separate from the AI explanation. Verify critical provisions against an official government source before relying on them legally.
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const Chatbot = () => {
   const [messages, setMessages] = useState([
     {
       sender: "ai",
-      text: "Hello 👋 I'm your AI Legal Assistant. How can I help you today?",
+      text: "Hello 👋 I'm your AI Legal Assistant. I answer questions about the Constitution of India using retrieved passages. How can I help you today?",
+      citations: [],
     },
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
 
-  // Auto-scroll to bottom when new messages arrive
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -27,27 +67,25 @@ const Chatbot = () => {
     const userMessage = input.trim();
     setInput("");
 
-    // Add user message
-    setMessages((prev) => [...prev, { sender: "user", text: userMessage }]);
-
-    // Set loading state
+    setMessages((prev) => [...prev, { sender: "user", text: userMessage, citations: [] }]);
     setIsLoading(true);
 
     try {
-      // Call backend API
       const response = await sendMessage(userMessage);
 
-      // Add AI response
       setMessages((prev) => [
         ...prev,
-        { sender: "ai", text: response.reply },
+        {
+          sender: "ai",
+          text: response.reply,
+          citations: response.citations ?? [],
+          ragStatus: response.ragStatus,
+        },
       ]);
     } catch (error) {
       console.error("Chat error:", error);
 
-      // Show error message
       let errorMessage = "Sorry, I encountered an error. Please try again.";
-
       if (error.response?.status === 401) {
         errorMessage = "Please login to use the chatbot.";
       } else if (error.response?.data?.message) {
@@ -56,7 +94,7 @@ const Chatbot = () => {
 
       setMessages((prev) => [
         ...prev,
-        { sender: "ai", text: errorMessage },
+        { sender: "ai", text: errorMessage, citations: [] },
       ]);
     } finally {
       setIsLoading(false);
@@ -68,28 +106,38 @@ const Chatbot = () => {
       <div className="max-w-4xl mx-auto">
 
         {/* Page Title */}
-        <h1 className="text-2xl font-semibold text-primary mb-4">
+        <h1 className="text-2xl font-semibold text-primary mb-1">
           AI Legal Assistant
         </h1>
+        <p className="text-xs text-gray-500 mb-4">
+          Answers are grounded in retrieved passages from the Constitution of India.
+          Always verify with an official government source or qualified lawyer.
+        </p>
 
         {/* Chat Box */}
-        <div className="flex flex-col h-[70vh] border border-borderColor rounded-xl bg-white shadow-sm">
+        <div className="flex flex-col h-[72vh] border border-borderColor rounded-xl bg-white shadow-sm">
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             {messages.map((msg, index) => (
               <div
                 key={index}
-                className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"
-                  }`}
+                className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
               >
-                <div
-                  className={`max-w-[75%] px-4 py-3 rounded-lg text-sm whitespace-pre-wrap ${msg.sender === "user"
-                      ? "bg-primary text-white"
-                      : "bg-light text-gray-700 border border-borderColor"
+                <div className={`max-w-[80%]`}>
+                  <div
+                    className={`px-4 py-3 rounded-lg text-sm whitespace-pre-wrap ${
+                      msg.sender === "user"
+                        ? "bg-primary text-white"
+                        : "bg-light text-gray-700 border border-borderColor"
                     }`}
-                >
-                  {msg.text}
+                  >
+                    {msg.text}
+                  </div>
+                  {/* Citations appear below AI messages only */}
+                  {msg.sender === "ai" && (
+                    <CitationsBlock citations={msg.citations} />
+                  )}
                 </div>
               </div>
             ))}
@@ -114,11 +162,12 @@ const Chatbot = () => {
           <div className="border-t border-borderColor p-4 flex gap-3">
             <input
               type="text"
-              placeholder="Type your legal question..."
+              placeholder="Ask about the Constitution of India…"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               disabled={isLoading}
+              maxLength={2000}
               className="flex-1 px-4 py-2 rounded-lg border border-borderColor focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-gray-100 disabled:cursor-not-allowed"
             />
             <button
@@ -126,7 +175,7 @@ const Chatbot = () => {
               disabled={isLoading || !input.trim()}
               className="px-5 py-2 rounded-lg bg-primary text-white font-medium hover:bg-primary-dull transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
             >
-              {isLoading ? "Sending..." : "Send"}
+              {isLoading ? "Sending…" : "Send"}
             </button>
           </div>
 

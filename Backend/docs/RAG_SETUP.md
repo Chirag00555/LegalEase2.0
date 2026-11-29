@@ -1,0 +1,162 @@
+# RAG Setup Guide — Constitution of India
+
+## Overview
+
+This guide walks you through activating the RAG (retrieval-augmented generation) feature so the LegalEase chatbot answers questions using retrieved passages from the Constitution of India instead of relying solely on the AI's training data.
+
+> [!IMPORTANT]
+> The PDF at `Backend/assets/The Indian Constitution.pdf` has **not** been verified against an official government source. The passages will NOT be searchable until a human reviewer explicitly approves the source (Step 4). This is by design.
+
+---
+
+## Credentials You Must Provide
+
+### 1. `GOOGLE_AI_API_KEY` (for embeddings)
+
+The embedding step converts text to vectors using Google's `text-embedding-004` model (free tier).
+
+1. Go to [https://aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
+2. Click **Create API key**
+3. Add to `Backend/.env`:
+   ```
+   GOOGLE_AI_API_KEY=AIza...your_key_here
+   EMBEDDING_PROVIDER=google
+   ```
+
+> [!NOTE]
+> This key is **different** from your Groq API key. The Groq SDK does not provide embeddings.
+
+### 2. `MONGO_URI` — already set in your `.env`
+
+---
+
+## Step-by-Step Activation
+
+Run all commands from the `Backend/` directory.
+
+### Step 1 — Ingest the PDF
+
+```powershell
+npm run rag:ingest
+```
+
+**What happens:** Reads the PDF, computes its SHA-256 fingerprint, extracts text via `pdf-parse`, saves `assets/constitution_extracted.txt`, and creates a `rag_sources` document in MongoDB with `approvalStatus: "pending"`.
+
+**Review:** Open `assets/constitution_extracted.txt` and check the extracted text looks readable. Flag pages that look garbled.
+
+---
+
+### Step 2 — Chunk the text
+
+```powershell
+npm run rag:chunk
+```
+
+**What happens:** Splits the extracted text into Article/Part/Schedule-aware passages, stores them as `rag_chunks` in MongoDB. Flagged (short/garbled) passages are stored but excluded from search.
+
+The script prints how many chunks were flagged for review — inspect these before proceeding.
+
+---
+
+### Step 3 — Embed the chunks
+
+```powershell
+npm run rag:embed
+```
+
+**What happens:** Sends each un-flagged passage to Google's `text-embedding-004` API and stores the resulting vector in MongoDB. The script is **idempotent** — re-running only embeds chunks that don't have vectors yet.
+
+> [!TIP]
+> The free Google AI tier has rate limits. If you hit a 429 error, re-run the script — it skips already-embedded chunks.
+
+---
+
+### Step 4 — Approve the source (human gate)
+
+After reviewing the extracted text and chunk output, run:
+
+```powershell
+npm run rag:approve
+# OR with your name:
+node --env-file=.env scripts/rag/04_approve.js approve --reviewer "Your Name"
+```
+
+**This is the only step that makes the passages searchable.** Until approval, the chatbot returns an "insufficient material" message for all constitutional questions.
+
+To check current status at any time:
+```powershell
+npm run rag:status
+```
+
+To reject (e.g., poor extraction quality):
+```powershell
+node --env-file=.env scripts/rag/04_approve.js reject --reviewer "Name" --reason "Too many garbled pages"
+```
+
+---
+
+## Running Tests
+
+```powershell
+npm run test:rag
+```
+
+Expected: **20 tests pass, 0 fail.** Tests cover chunking, embeddings (mock), cosine similarity, citation shape, and the insufficient-evidence path. No network calls are made.
+
+---
+
+## Environment Variables Reference
+
+Add to `Backend/.env`:
+
+```env
+# Embeddings (required for RAG)
+GOOGLE_AI_API_KEY=AIza...
+EMBEDDING_PROVIDER=google        # or "mock" for offline tests
+
+# Optional tuning
+RAG_TOP_K=5                      # max passages returned per query
+RAG_MIN_SCORE=0.60               # minimum cosine similarity to include a passage
+```
+
+---
+
+## Architecture
+
+```
+User question
+     │
+     ▼
+retrieveRelevantChunks()         ← retrieval.service.js
+  │  embed query (Google API)
+  │  cosine-search approved chunks in MongoDB
+  │  return top-5 passages + citations
+     │
+     ▼
+chatbot.controller.js
+  │  if no passages → return "insufficient material" response (no AI call)
+  │  if passages found → build context block → call Groq LLM
+     │
+     ▼
+Chatbot.jsx
+  │  renders AI answer
+  └─ renders collapsible "📜 Sources" citation block
+```
+
+---
+
+## Official Source Note
+
+The PDF used is an unverified copy. The official English text of the Constitution of India is available from:
+
+- **Ministry of Law and Justice**: [https://legislative.gov.in/constitution-of-india/](https://legislative.gov.in/constitution-of-india/)
+
+For production use, download directly from that source, verify the SHA-256 checksum matches what `rag:ingest` stores, then approve.
+
+---
+
+## Limitations (v1)
+
+- Only the Constitution of India is included. Other Acts, court judgments, and state laws are not covered.
+- In-memory cosine search — suitable for ≤5 000 chunks. For larger corpora, replace with Atlas Vector Search or Pinecone.
+- Flagged/garbled passages are excluded from search but not removed from the database.
