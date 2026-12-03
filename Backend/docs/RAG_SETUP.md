@@ -56,6 +56,11 @@ npm run rag:chunk
 
 The script prints how many chunks were flagged for review — inspect these before proceeding.
 
+To export all flagged passages into a CSV spreadsheet (`assets/flagged_passages_review.csv`) for side-by-side comparison with the PDF (read-only; does not unflag or approve anything):
+```powershell
+npm run rag:export-flagged
+```
+
 ---
 
 ### Step 3 — Embed the chunks

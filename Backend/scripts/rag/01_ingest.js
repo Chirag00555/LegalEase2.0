@@ -32,15 +32,15 @@ import RagSource from "../../src/models/rag/RagSource.model.js";
 dotenv.config();
 
 const __dir = dirname(fileURLToPath(import.meta.url));
-const ROOT  = resolve(__dir, "../../");
+const ROOT = resolve(__dir, "../../");
 
-const PDF_PATH       = resolve(ROOT, "assets/The Indian Constitution.pdf");
-const TEXT_OUT_PATH  = resolve(ROOT, "assets/constitution_extracted.txt");
+const PDF_PATH = resolve(ROOT, "assets/The Indian Constitution.pdf");
+const TEXT_OUT_PATH = resolve(ROOT, "assets/constitution_extracted.txt");
 
 const SOURCE_META = {
-  name:        "Constitution of India (English)",
+  name: "Constitution of India (English)",
   officialUrl: null, // Not yet independently verified against an official government URL.
-  edition:     null, // Edition/version not confirmed from PDF metadata.
+  edition: null, // Edition/version not confirmed from PDF metadata.
   downloadedAt: new Date().toISOString(),
   notes:
     "PDF loaded from local asset. Official status NOT verified. " +
@@ -70,13 +70,13 @@ async function main() {
   await mongoose.connect(process.env.MONGO_URI);
 
   console.log(`Reading PDF: ${PDF_PATH}`);
-  const pdfBuffer   = readFileSync(PDF_PATH);
+  const pdfBuffer = readFileSync(PDF_PATH);
   const pdfChecksum = createHash("sha256").update(pdfBuffer).digest("hex");
   console.log(`PDF SHA-256: ${pdfChecksum}`);
 
   console.log("Extracting text …");
-  const parsed      = await pdfParse(pdfBuffer);
-  const fullText    = parsed.text;
+  const parsed = await pdfParse(pdfBuffer);
+  const fullText = parsed.text;
   const textChecksum = sha256Text(fullText);
   console.log(`Text SHA-256: ${textChecksum}`);
   console.log(`Pages extracted: ${parsed.numpages}`);

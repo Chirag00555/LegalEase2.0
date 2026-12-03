@@ -320,3 +320,85 @@ describe("approval restrictions and insufficient-evidence behavior", () => {
     assert.equal(payload.success, false);
   });
 });
+
+// ─── 6. Flagged passage CSV review export tests ───────────────────────────────
+import {
+  escapeCsvCell,
+  buildFlaggedReviewCsv,
+  generateFlaggedReviewCsvForSource,
+} from "../../services/rag/reviewExport.service.js";
+
+describe("flagged passage review export", () => {
+
+  test("escapeCsvCell quotes commas, quotes, and newlines without altering text", () => {
+    assert.equal(escapeCsvCell('Hello, "World"\nLine 2'), '"Hello, ""World""\nLine 2"');
+    assert.equal(escapeCsvCell("plain"), "plain");
+    assert.equal(escapeCsvCell(null), "");
+  });
+
+  test("buildFlaggedReviewCsv includes number, citation label, flag reason, and exact text", () => {
+    const csv = buildFlaggedReviewCsv([
+      {
+        chunkIndex: 12,
+        citation: {
+          raw: "Part III, Article 19, cl. (1)",
+          part: "III",
+          article: "19",
+          clause: "1",
+          schedule: null,
+        },
+        flagReason: "Passage too short — possible extraction artefact.",
+        text: '19. "Freedom",\nline 2',
+      },
+    ]);
+
+    assert.ok(csv.startsWith("\uFEFF"), "expected UTF-8 BOM");
+    assert.ok(csv.includes("Passage Number,Part / Article / Schedule Label,Part,Article,Clause,Schedule,Flag Reason,Exact Extracted Text"));
+    assert.ok(csv.includes('12,"Part III, Article 19, cl. (1)",III,19,1,,Passage too short — possible extraction artefact.,"19. ""Freedom"",\nline 2"'));
+  });
+
+  test("generateFlaggedReviewCsvForSource queries only flagged chunks and performs no writes", async (t) => {
+    let capturedFilter = null;
+
+    t.mock.method(RagSource, "findOne", () => ({
+      lean: async () => ({ _id: "src-1" }),
+    }));
+
+    t.mock.method(RagChunk, "find", (filter) => {
+      capturedFilter = filter;
+      return {
+        sort: () => ({
+          lean: async () => [
+            {
+              chunkIndex: 2,
+              citation: { raw: "Part I", part: "I", article: null, clause: null, schedule: null },
+              flagReason: "Passage too short — possible extraction artefact.",
+              text: "PART I",
+            },
+            {
+              chunkIndex: 99,
+              citation: { raw: "SEVENTH Schedule", part: null, article: null, clause: null, schedule: "SEVENTH" },
+              flagReason: "Passage contains unreadable characters — needs human review.",
+              text: "List I ░░░",
+            },
+          ],
+        }),
+      };
+    });
+
+    const sourceUpdate = t.mock.method(RagSource, "updateOne", () => {
+      throw new Error("RagSource.updateOne must not be called");
+    });
+    const chunkUpdate = t.mock.method(RagChunk, "updateMany", () => {
+      throw new Error("RagChunk.updateMany must not be called");
+    });
+
+    const result = await generateFlaggedReviewCsvForSource("Constitution of India (English)");
+    assert.deepEqual(capturedFilter, { sourceId: "src-1", flagged: true });
+    assert.equal(result.count, 2);
+    assert.ok(result.csv.includes("2,Part I,I,,,,Passage too short — possible extraction artefact.,PART I"));
+    assert.ok(result.csv.includes("99,SEVENTH Schedule,,,,SEVENTH,Passage contains unreadable characters — needs human review.,List I ░░░"));
+    assert.equal(sourceUpdate.mock.callCount(), 0);
+    assert.equal(chunkUpdate.mock.callCount(), 0);
+  });
+});

@@ -10,7 +10,8 @@
     "rag:chunk": "node --env-file=.env scripts/rag/02_chunk.js",
     "rag:embed": "node --env-file=.env scripts/rag/03_embed.js",
     "rag:approve": "node --env-file=.env scripts/rag/04_approve.js approve",
-    "rag:status": "node --env-file=.env scripts/rag/04_approve.js status"
+    "rag:status": "node --env-file=.env scripts/rag/04_approve.js status",
+    "rag:export-flagged": "node --env-file=.env scripts/rag/export_flagged_review.js"
   },
   "keywords": [],
   "author": "",
