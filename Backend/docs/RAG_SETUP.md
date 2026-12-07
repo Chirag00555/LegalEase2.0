@@ -13,7 +13,7 @@ This guide walks you through activating the RAG (retrieval-augmented generation)
 
 ### 1. `GOOGLE_AI_API_KEY` (for embeddings)
 
-The embedding step converts text to vectors using Google's `text-embedding-004` model (free tier).
+The embedding step converts text to 3072-dimensional vectors using Google's `gemini-embedding-001` model via the Generative Language `v1` REST API (free tier; overridable with `GOOGLE_EMBEDDING_MODEL`).
 
 1. Go to [https://aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
 2. Click **Create API key**
@@ -21,12 +21,17 @@ The embedding step converts text to vectors using Google's `text-embedding-004` 
    ```
    GOOGLE_AI_API_KEY=AIza...your_key_here
    EMBEDDING_PROVIDER=google
+   GOOGLE_EMBEDDING_MODEL=gemini-embedding-001
    ```
 
 > [!NOTE]
 > This key is **different** from your Groq API key. The Groq SDK does not provide embeddings.
 
-### 2. `MONGO_URI` — already set in your `.env`
+### 2. `GROQ_API_KEY` (for chatbot answer generation)
+
+The chatbot generates answers from retrieved passages using Groq's `openai/gpt-oss-20b` model (configured in `src/services/ai/chatbot.service.js`). Add `GROQ_API_KEY` to `Backend/.env` from [https://console.groq.com/keys](https://console.groq.com/keys).
+
+### 3. `MONGO_URI` — already set in your `.env`
 
 ---
 
@@ -69,7 +74,7 @@ npm run rag:export-flagged
 npm run rag:embed
 ```
 
-**What happens:** Sends each un-flagged passage to Google's `text-embedding-004` API and stores the resulting vector in MongoDB. The script is **idempotent** — re-running only embeds chunks that don't have vectors yet.
+**What happens:** Sends un-flagged passages in batches of 50 to Google's `gemini-embedding-001` `batchEmbedContents` API (`v1`, 3072 dimensions) with automatic `429` retry-delay handling, and stores the resulting vectors in MongoDB. The script is **idempotent** — re-running only embeds chunks that don't have vectors yet.
 
 > [!TIP]
 > The free Google AI tier has rate limits. If you hit a 429 error, re-run the script — it skips already-embedded chunks.
@@ -106,7 +111,7 @@ node --env-file=.env scripts/rag/04_approve.js reject --reviewer "Name" --reason
 npm run test:rag
 ```
 
-Expected: **20 tests pass, 0 fail.** Tests cover chunking, embeddings (mock), cosine similarity, citation shape, and the insufficient-evidence path. No network calls are made.
+Expected: **29 tests pass, 0 fail.** Tests cover chunking, embeddings (mock, 3072-dim), cosine similarity, citation shape, approval restrictions, insufficient-evidence behavior, and flagged-passage CSV export. No network calls are made.
 
 ---
 
@@ -115,13 +120,17 @@ Expected: **20 tests pass, 0 fail.** Tests cover chunking, embeddings (mock), co
 Add to `Backend/.env`:
 
 ```env
+# Chat & case analysis LLM (Groq — model: openai/gpt-oss-20b)
+GROQ_API_KEY=gsk_...
+
 # Embeddings (required for RAG)
 GOOGLE_AI_API_KEY=AIza...
-EMBEDDING_PROVIDER=google        # or "mock" for offline tests
+EMBEDDING_PROVIDER=google                  # or "mock" for offline tests
+GOOGLE_EMBEDDING_MODEL=gemini-embedding-001
 
 # Optional tuning
-RAG_TOP_K=5                      # max passages returned per query
-RAG_MIN_SCORE=0.60               # minimum cosine similarity to include a passage
+RAG_TOP_K=5                                # max passages returned per query
+RAG_MIN_SCORE=0.60                         # minimum cosine similarity to include a passage
 ```
 
 ---
@@ -140,7 +149,7 @@ retrieveRelevantChunks()         ← retrieval.service.js
      ▼
 chatbot.controller.js
   │  if no passages → return "insufficient material" response (no AI call)
-  │  if passages found → build context block → call Groq LLM
+  │  if passages found → build context block → call Groq LLM (openai/gpt-oss-20b via chatbot.service.js)
      │
      ▼
 Chatbot.jsx
