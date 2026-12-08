@@ -10,16 +10,31 @@ const MAX_CONTEXT_CHARS = 3000;
  *   contextBlock – string to embed in the system prompt
  *   citations    – array of { raw, part, article, clause, schedule, sourceName }
  */
-function buildContext(chunks) {
+export function buildContext(chunks) {
   if (!chunks.length) return { contextBlock: null, citations: [] };
 
   let chars = 0;
   const used = [];
 
   for (const c of chunks) {
-    if (chars + c.text.length > MAX_CONTEXT_CHARS) break;
+    if (!c?.text) continue;
+    if (chars + c.text.length > MAX_CONTEXT_CHARS) {
+      // Skip oversized chunk so smaller eligible passages behind it are preserved.
+      continue;
+    }
     used.push(c);
     chars += c.text.length;
+  }
+
+  // If every retrieved chunk individually exceeded MAX_CONTEXT_CHARS, include a
+  // bounded excerpt of the top-ranked chunk rather than discarding all evidence.
+  if (used.length === 0) {
+    const firstValid = chunks.find((c) => typeof c?.text === "string" && c.text.length > 0);
+    if (!firstValid) return { contextBlock: null, citations: [] };
+    used.push({
+      ...firstValid,
+      text: firstValid.text.slice(0, MAX_CONTEXT_CHARS),
+    });
   }
 
   const contextBlock = used

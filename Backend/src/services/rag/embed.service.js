@@ -11,6 +11,14 @@
  *   google  → GOOGLE_AI_API_KEY (do NOT use the Groq key)
  */
 
+const DEFAULT_GOOGLE_EMBED_MODEL = "gemini-embedding-001";
+const MOCK_EMBED_MODEL = "mock-char-3072";
+const KNOWN_MODEL_DIMENSIONS = {
+  "gemini-embedding-001": 3072,
+  "gemini-embedding-2": 3072,
+  [MOCK_EMBED_MODEL]: 3072,
+};
+
 // ── helpers ──────────────────────────────────────────────────────────────────
 
 /**
@@ -29,20 +37,45 @@ function mockEmbed(text) {
   return vec.map((v) => v / norm);
 }
 
-// ── provider implementations ─────────────────────────────────────────────────
+function validateEmbeddingVector(values, label) {
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error(`Invalid empty embedding returned for ${label}.`);
+  }
+  return values;
+}
 
 /**
- * Google embedding via direct REST API (v1).
- * Uses gemini-embedding-001 — 3072 dimensions, available on the free tier.
- * We bypass the @google/generative-ai SDK here because the installed version
- * (0.24.1) hardcodes the deprecated v1beta endpoint which no longer supports
- * embedContent for newer models.
+ * Return metadata describing the currently configured embedding provider/model.
+ * @returns {{ provider: string, model: string, dimension: number | null }}
  */
-const GOOGLE_EMBED_MODEL = process.env.GOOGLE_EMBEDDING_MODEL || "gemini-embedding-001";
-const GOOGLE_EMBED_URL   = `https://generativelanguage.googleapis.com/v1/models/${GOOGLE_EMBED_MODEL}:embedContent`;
-const GOOGLE_BATCH_URL   = `https://generativelanguage.googleapis.com/v1/models/${GOOGLE_EMBED_MODEL}:batchEmbedContents`;
+export function getEmbeddingConfig() {
+  const provider = (process.env.EMBEDDING_PROVIDER || "google").trim().toLowerCase();
 
-async function googleEmbed(text) {
+  if (provider === "google") {
+    const model = (process.env.GOOGLE_EMBEDDING_MODEL || DEFAULT_GOOGLE_EMBED_MODEL).trim();
+    return {
+      provider,
+      model,
+      dimension: KNOWN_MODEL_DIMENSIONS[model] ?? null,
+    };
+  }
+
+  if (provider === "mock") {
+    return {
+      provider,
+      model: MOCK_EMBED_MODEL,
+      dimension: KNOWN_MODEL_DIMENSIONS[MOCK_EMBED_MODEL],
+    };
+  }
+
+  throw new Error(
+    `Unknown EMBEDDING_PROVIDER "${provider}". Supported: google, mock`
+  );
+}
+
+// ── provider implementations ─────────────────────────────────────────────────
+
+async function googleEmbed(text, model) {
   const apiKey = process.env.GOOGLE_AI_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -50,11 +83,12 @@ async function googleEmbed(text) {
     );
   }
 
-  const response = await fetch(`${GOOGLE_EMBED_URL}?key=${apiKey}`, {
+  const url = `https://generativelanguage.googleapis.com/v1/models/${model}:embedContent`;
+  const response = await fetch(`${url}?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: `models/${GOOGLE_EMBED_MODEL}`,
+      model: `models/${model}`,
       content: { parts: [{ text }] },
     }),
   });
@@ -67,10 +101,10 @@ async function googleEmbed(text) {
   }
 
   const data = await response.json();
-  return data.embedding.values; // float[] (3072-dim)
+  return validateEmbeddingVector(data?.embedding?.values, model);
 }
 
-async function googleEmbedBatch(texts) {
+async function googleEmbedBatch(texts, model) {
   const apiKey = process.env.GOOGLE_AI_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -78,12 +112,13 @@ async function googleEmbedBatch(texts) {
     );
   }
 
-  const response = await fetch(`${GOOGLE_BATCH_URL}?key=${apiKey}`, {
+  const url = `https://generativelanguage.googleapis.com/v1/models/${model}:batchEmbedContents`;
+  const response = await fetch(`${url}?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       requests: texts.map((text) => ({
-        model: `models/${GOOGLE_EMBED_MODEL}`,
+        model: `models/${model}`,
         content: { parts: [{ text }] },
       })),
     }),
@@ -99,7 +134,9 @@ async function googleEmbedBatch(texts) {
   }
 
   const data = await response.json();
-  return data.embeddings.map((e) => e.values);
+  return (data?.embeddings || []).map((e, i) =>
+    validateEmbeddingVector(e?.values, `${model}[${i}]`)
+  );
 }
 
 // ── public API ────────────────────────────────────────────────────────────────
@@ -110,18 +147,12 @@ async function googleEmbedBatch(texts) {
  * @returns {Promise<number[]>}
  */
 export async function getEmbedding(text) {
-  const provider = (process.env.EMBEDDING_PROVIDER || "google").toLowerCase();
+  const { provider, model } = getEmbeddingConfig();
 
-  switch (provider) {
-    case "google":
-      return googleEmbed(text);
-    case "mock":
-      return mockEmbed(text);
-    default:
-      throw new Error(
-        `Unknown EMBEDDING_PROVIDER "${provider}". Supported: google, mock`
-      );
+  if (provider === "google") {
+    return googleEmbed(text, model);
   }
+  return mockEmbed(text);
 }
 
 /**
@@ -131,18 +162,12 @@ export async function getEmbedding(text) {
  */
 export async function getEmbeddingsBatch(texts) {
   if (!texts.length) return [];
-  const provider = (process.env.EMBEDDING_PROVIDER || "google").toLowerCase();
+  const { provider, model } = getEmbeddingConfig();
 
-  switch (provider) {
-    case "google":
-      return googleEmbedBatch(texts);
-    case "mock":
-      return texts.map((t) => mockEmbed(t));
-    default:
-      throw new Error(
-        `Unknown EMBEDDING_PROVIDER "${provider}". Supported: google, mock`
-      );
+  if (provider === "google") {
+    return googleEmbedBatch(texts, model);
   }
+  return texts.map((t) => mockEmbed(t));
 }
 
 export { mockEmbed };

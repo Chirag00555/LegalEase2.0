@@ -30,6 +30,9 @@ const RagSourceSchema = new mongoose.Schema(
     },
     approvedBy: { type: String, default: null },
     approvedAt: { type: Date, default: null },
+    embeddingProvider: { type: String, default: null },
+    embeddingModel: { type: String, default: null },
+    embeddingDimension: { type: Number, default: null },
     notes: { type: String, default: null },
   },
   { timestamps: true }

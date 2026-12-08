@@ -74,7 +74,12 @@ npm run rag:export-flagged
 npm run rag:embed
 ```
 
-**What happens:** Sends un-flagged passages in batches of 50 to Google's `gemini-embedding-001` `batchEmbedContents` API (`v1`, 3072 dimensions) with automatic `429` retry-delay handling, and stores the resulting vectors in MongoDB. The script is **idempotent** — re-running only embeds chunks that don't have vectors yet.
+**What happens:** Sends un-flagged passages in batches of 50 to Google's `gemini-embedding-001` `batchEmbedContents` API (`v1`, 3072 dimensions) with automatic `429` retry-delay handling, and stores the resulting vectors plus `embeddingProvider`, `embeddingModel`, and `embeddingDimension` metadata in MongoDB. The script is **idempotent** — it skips chunks that already have matching embeddings for the active provider/model/dimension.
+
+To force re-embedding of all un-flagged chunks (e.g., when migrating older records that lack embedding metadata or switching `GOOGLE_EMBEDDING_MODEL`):
+```powershell
+node --env-file=.env scripts/rag/03_embed.js --force
+```
 
 > [!TIP]
 > The free Google AI tier has rate limits. If you hit a 429 error, re-run the script — it skips already-embedded chunks.
@@ -91,7 +96,7 @@ npm run rag:approve
 node --env-file=.env scripts/rag/04_approve.js approve --reviewer "Your Name"
 ```
 
-**This is the only step that makes the passages searchable.** Until approval, the chatbot returns an "insufficient material" message for all constitutional questions.
+**This is the only step that makes the passages searchable.** Approval is blocked if any eligible (un-flagged) chunks lack embeddings or if zero eligible chunks exist. Until approval, the chatbot returns an "insufficient material" message for all constitutional questions.
 
 To check current status at any time:
 ```powershell
@@ -111,7 +116,7 @@ node --env-file=.env scripts/rag/04_approve.js reject --reviewer "Name" --reason
 npm run test:rag
 ```
 
-Expected: **29 tests pass, 0 fail.** Tests cover chunking, embeddings (mock, 3072-dim), cosine similarity, citation shape, approval restrictions, insufficient-evidence behavior, and flagged-passage CSV export. No network calls are made.
+Expected: **all unit & regression tests pass (39 tests, 0 fail).** Tests run deterministically offline (no MongoDB or live API calls) and cover chunking/citations against a Constitution PDF excerpt fixture, embeddings (`mockEmbed` & `getEmbeddingConfig`), cosine similarity & vector/model/provider mismatch rejection, retrieval cache invalidation, approval readiness blocking, oversized context construction, insufficient-evidence behavior, and flagged-passage CSV export.
 
 ---
 
@@ -166,6 +171,18 @@ The PDF used is an unverified copy. The official English text of the Constitutio
 - **Ministry of Law and Justice**: [https://legislative.gov.in/constitution-of-india/](https://legislative.gov.in/constitution-of-india/)
 
 For production use, download directly from that source, verify the SHA-256 checksum matches what `rag:ingest` stores, then approve.
+
+---
+
+## Dependencies & Existing Records Migration
+
+### Upload Dependencies
+- `Backend/package.json` pins `"cloudinary": "^1.41.3"` alongside `"multer-storage-cloudinary": "^4.0.0"` and `"multer": "^2.0.2"` so `npm ci` resolves cleanly without `--legacy-peer-deps` or `--force` (matching `multer-storage-cloudinary@4`'s `"cloudinary": "^1.21.0"` peer requirement).
+
+### Existing MongoDB Records (Embedding Metadata)
+- `RagSource` and `RagChunk` store `embeddingProvider`, `embeddingModel`, and `embeddingDimension`.
+- **Legacy records without metadata**: Existing chunks that lack `embeddingProvider` / `embeddingModel` / `embeddingDimension` remain queryable only if their vector length matches the active query embedding dimension (3072 for `gemini-embedding-001`). Any dimension, provider, or model mismatch is rejected with an error instead of silently returning `0`.
+- **Re-embedding / backfilling metadata**: Run `npm run rag:embed` (which automatically detects chunks missing `embeddingProvider`/`embeddingModel`/`embeddingDimension` or matching a different model) or `node --env-file=.env scripts/rag/03_embed.js --force`, then verify readiness with `npm run rag:status`.
 
 ---
 

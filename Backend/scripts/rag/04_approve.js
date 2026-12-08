@@ -11,6 +11,7 @@
  *
  * Rules:
  *   - Only approved sources are searchable at runtime.
+ *   - Approval is blocked if eligible chunks lack embeddings or no eligible chunks exist.
  *   - Approval should be performed by a human who has reviewed the extracted
  *     text and is satisfied the content is accurate and appropriate.
  *   - If the PDF is re-ingested (checksum changes), approval is reset to pending.
@@ -18,8 +19,11 @@
 
 import mongoose from "mongoose";
 import dotenv from "dotenv";
-import RagSource from "../../src/models/rag/RagSource.model.js";
-import RagChunk from "../../src/models/rag/RagChunk.model.js";
+import {
+  approveSource,
+  getSourceStatus,
+  rejectSource,
+} from "../../src/services/rag/approval.service.js";
 
 dotenv.config();
 
@@ -47,76 +51,47 @@ async function main() {
 
   await mongoose.connect(process.env.MONGO_URI);
 
-  const source = await RagSource.findOne({ name: SOURCE_NAME });
-  if (!source) {
-    console.error(`Source "${SOURCE_NAME}" not found. Run 01_ingest.js first.`);
-    await mongoose.disconnect();
-    process.exit(1);
-  }
-
-  if (action === "status") {
-    const totalChunks   = await RagChunk.countDocuments({ sourceId: source._id });
-    const flaggedChunks = await RagChunk.countDocuments({ sourceId: source._id, flagged: true });
-    const readyChunks   = await RagChunk.countDocuments({ sourceId: source._id, flagged: false, "embedding.0": { $exists: true } });
-    console.log("Source:", source.name);
-    console.log("Approval status:", source.approvalStatus);
-    console.log("Approved by:", source.approvedBy ?? "(none)");
-    console.log("Approved at:", source.approvedAt ?? "(none)");
-    console.log("PDF SHA-256:", source.pdfChecksum);
-    console.log("Text SHA-256:", source.textChecksum);
-    console.log("Total chunks:", totalChunks);
-    console.log("Flagged chunks:", flaggedChunks);
-    console.log("Chunks with embeddings (ready for search):", readyChunks);
-    console.log("Notes:", source.notes);
-    await mongoose.disconnect();
-    return;
-  }
-
-  if (action === "approve") {
-    // Warn if any chunks are still un-embedded.
-    const unembedded = await RagChunk.countDocuments({
-      sourceId: source._id,
-      flagged: false,
-      $or: [{ embedding: { $exists: false } }, { embedding: { $size: 0 } }],
-    });
-    if (unembedded > 0) {
-      console.warn(
-        `⚠️  ${unembedded} chunk(s) have no embedding yet. Run 03_embed.js before approving for best results.`
-      );
+  try {
+    if (action === "status") {
+      const status = await getSourceStatus(SOURCE_NAME);
+      const { source } = status;
+      console.log("Source:", source.name);
+      console.log("Approval status:", source.approvalStatus);
+      console.log("Ready for approval:", status.readyForApproval);
+      console.log("Ready for search:", status.readyForSearch);
+      console.log("Approved by:", source.approvedBy ?? "(none)");
+      console.log("Approved at:", source.approvedAt ?? "(none)");
+      console.log("Embedding provider:", source.embeddingProvider ?? "(not recorded)");
+      console.log("Embedding model:", source.embeddingModel ?? "(not recorded)");
+      console.log("Embedding dimension:", source.embeddingDimension ?? "(not recorded)");
+      console.log("PDF SHA-256:", source.pdfChecksum);
+      console.log("Text SHA-256:", source.textChecksum);
+      console.log("Total chunks:", status.totalChunks);
+      console.log("Flagged chunks:", status.flaggedChunks);
+      console.log("Eligible chunks:", status.eligibleChunks);
+      console.log("Embedded chunks:", status.embeddedChunks);
+      console.log("Unembedded eligible chunks:", status.unembeddedChunks);
+      console.log("Notes:", source.notes);
+      return;
     }
 
-    await RagSource.updateOne(
-      { _id: source._id },
-      {
-        approvalStatus: "approved",
-        approvedBy: reviewer,
-        approvedAt: new Date(),
-        notes:
-          (source.notes ? source.notes + "\n" : "") +
-          `Approved by ${reviewer} at ${new Date().toISOString()}. ` +
-          "Reviewer confirms text has been inspected.",
-      }
-    );
-    console.log(`✅  Source approved by "${reviewer}".`);
-    console.log("   The Constitution passages are now searchable by the chatbot.");
-  }
+    if (action === "approve") {
+      const result = await approveSource(SOURCE_NAME, { reviewer });
+      console.log(`✅  Source approved by "${result.reviewer}" (${result.eligibleChunks} chunks ready).`);
+      console.log("   The Constitution passages are now searchable by the chatbot.");
+      return;
+    }
 
-  if (action === "reject") {
-    await RagSource.updateOne(
-      { _id: source._id },
-      {
-        approvalStatus: "rejected",
-        approvedBy: reviewer,
-        approvedAt: new Date(),
-        notes:
-          (source.notes ? source.notes + "\n" : "") +
-          `Rejected by ${reviewer}: ${reason ?? "no reason given"}.`,
-      }
-    );
-    console.log(`❌  Source rejected by "${reviewer}". Reason: ${reason ?? "none"}`);
+    if (action === "reject") {
+      const result = await rejectSource(SOURCE_NAME, { reviewer, reason });
+      console.log(`❌  Source rejected by "${result.reviewer}". Reason: ${result.reason ?? "none"}`);
+    }
+  } finally {
+    await mongoose.disconnect();
   }
-
-  await mongoose.disconnect();
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e.message || e);
+  process.exit(1);
+});

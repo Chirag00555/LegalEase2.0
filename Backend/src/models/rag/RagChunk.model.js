@@ -36,14 +36,18 @@ const RagChunkSchema = new mongoose.Schema(
     citation: { type: CitationSchema, default: () => ({}) },
     chunkIndex: { type: Number, required: true },
     embedding: { type: [Number], default: [] },
+    embeddingProvider: { type: String, default: null },
+    embeddingModel: { type: String, default: null },
+    embeddingDimension: { type: Number, default: null },
     flagged: { type: Boolean, default: false },
     flagReason: { type: String, default: null },
   },
   { timestamps: true }
 );
 
-// Composite index so queries for approved chunks from a source are fast.
+// Composite indexes for fast chunk queries and cache-version checks.
 RagChunkSchema.index({ sourceId: 1, flagged: 1, chunkIndex: 1 });
+RagChunkSchema.index({ sourceId: 1, flagged: 1, updatedAt: -1 });
 
 const RagChunk =
   mongoose.models.RagChunk || mongoose.model("RagChunk", RagChunkSchema);

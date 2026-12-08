@@ -22,7 +22,10 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import RagSource from "../../src/models/rag/RagSource.model.js";
 import RagChunk from "../../src/models/rag/RagChunk.model.js";
-import { getEmbeddingsBatch } from "../../src/services/rag/embed.service.js";
+import {
+  getEmbeddingConfig,
+  getEmbeddingsBatch,
+} from "../../src/services/rag/embed.service.js";
 
 dotenv.config();
 
@@ -68,18 +71,27 @@ async function main() {
     process.exit(1);
   }
 
-  const provider = process.env.EMBEDDING_PROVIDER || "google";
-  console.log(`Embedding provider: ${provider}`);
+  const { provider, model, dimension } = getEmbeddingConfig();
+  const forceReembed = process.argv.includes("--force");
+  console.log(`Embedding provider: ${provider}, model: ${model}`);
 
-  // Find un-flagged chunks that need embeddings.
-  const chunks = await RagChunk.find(
-    {
-      sourceId: source._id,
-      flagged: false,
-      $or: [{ embedding: { $exists: false } }, { embedding: { $size: 0 } }],
-    },
-    { _id: 1, text: 1, chunkIndex: 1 }
-  )
+  // Find un-flagged chunks that lack embeddings or were embedded with a
+  // different provider/model/dimension (or all un-flagged chunks if --force).
+  const queryFilter = forceReembed
+    ? { sourceId: source._id, flagged: false }
+    : {
+        sourceId: source._id,
+        flagged: false,
+        $or: [
+          { embedding: { $exists: false } },
+          { embedding: { $size: 0 } },
+          { embeddingProvider: { $ne: provider } },
+          { embeddingModel: { $ne: model } },
+          ...(dimension ? [{ embeddingDimension: { $ne: dimension } }] : []),
+        ],
+      };
+
+  const chunks = await RagChunk.find(queryFilter, { _id: 1, text: 1, chunkIndex: 1 })
     .sort({ chunkIndex: 1 })
     .lean();
 
@@ -92,15 +104,26 @@ async function main() {
 
   let done = 0;
   let errors = 0;
+  let detectedDimension = dimension;
 
   for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
     const batch = chunks.slice(i, i + BATCH_SIZE);
     try {
       const vectors = await embedBatchWithRetry(batch.map((c) => c.text));
+      if (!detectedDimension && vectors[0]?.length) {
+        detectedDimension = vectors[0].length;
+      }
       const ops = batch.map((chunk, idx) => ({
         updateOne: {
           filter: { _id: chunk._id },
-          update: { $set: { embedding: vectors[idx] } },
+          update: {
+            $set: {
+              embedding: vectors[idx],
+              embeddingProvider: provider,
+              embeddingModel: model,
+              embeddingDimension: vectors[idx].length,
+            },
+          },
         },
       }));
       await RagChunk.bulkWrite(ops);
@@ -115,6 +138,19 @@ async function main() {
         `\nFailed batch starting at chunk #${batch[0].chunkIndex}: ${err.message}`
       );
     }
+  }
+
+  if (done > 0) {
+    await RagSource.updateOne(
+      { _id: source._id },
+      {
+        $set: {
+          embeddingProvider: provider,
+          embeddingModel: model,
+          embeddingDimension: detectedDimension,
+        },
+      }
+    );
   }
 
   console.log(`\n✅  Embedded ${done} chunks. Errors: ${errors}`);

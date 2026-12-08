@@ -24,19 +24,19 @@ const MIN_CHARS = 60;   // flag chunks shorter than this
 // ── heading patterns ──────────────────────────────────────────────────────────
 const PART_RE     = /^\s*PART\s+((?:[IVXLCDM]+)|(?:\w+))\b/i;
 const ARTICLE_RE  = /^\s*(?:ARTICLE|Art\.?)\s+(\d+[A-Z]?)\b/i;
-const NUM_ART_RE  = /^\s*(\d{1,3}[A-Z]?)\.\s+(?!Ins\.|Subs\.|Omitted|Rep\.|Added|See\b|Cf\.|Cl\.|Cls\.|Sub-clause|The\s+words|In\s+art)/i;
+const NUM_ART_RE  = /^\s*(\d{1,3}[A-Z]?)\.(?!\s*(?:Ins\.|Subs\.|Omitted|Rep\.|Added|See\b|Cf\.|Cl\.|Cls\.|Sub-clause|Sub-clauses|The\s+words|In\s+art))\s+/i;
 const CLAUSE_RE   = /^\s*\((\d+|[a-z])\)\s+/;         // "(1) …" or "(a) …" sub-clause
 const SCHEDULE_RE = /^\s*(FIRST|SECOND|THIRD|FOURTH|FIFTH|SIXTH|SEVENTH|EIGHTH|NINTH|TENTH|ELEVENTH|TWELFTH)\s+SCHEDULE\b/i;
 
 // ── noise detection ───────────────────────────────────────────────────────────
 const NOISE_RE = /[░□▯]{3,}|\?{5,}|[\u{FFFD}]{3,}|(?:à¤|à¥){3,}/u;
 
-function detectHeading(line) {
+function detectHeading(line, currentSchedule) {
   let m;
-  if ((m = line.match(SCHEDULE_RE)))   return { type: "schedule", value: m[1].toUpperCase() };
-  if ((m = line.match(PART_RE)))       return { type: "part",     value: m[1].toUpperCase() };
-  if ((m = line.match(ARTICLE_RE)))    return { type: "article",  value: m[1] };
-  if ((m = line.match(NUM_ART_RE)))    return { type: "article",  value: m[1] };
+  if ((m = line.match(SCHEDULE_RE)))                     return { type: "schedule", value: m[1].toUpperCase() };
+  if ((m = line.match(PART_RE)))                         return { type: "part",     value: m[1].toUpperCase() };
+  if ((m = line.match(ARTICLE_RE)))                      return { type: "article",  value: m[1] };
+  if (!currentSchedule && (m = line.match(NUM_ART_RE)))  return { type: "article",  value: m[1] };
   return null;
 }
 
@@ -105,7 +105,7 @@ export function chunkConstitutionText(fullText) {
   }
 
   for (const line of lines) {
-    const heading = detectHeading(line);
+    const heading = detectHeading(line, currentSchedule);
 
     if (heading) {
       // Emit whatever we've accumulated so far before switching heading context.

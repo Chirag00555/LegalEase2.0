@@ -4,15 +4,17 @@
  * Run with:
  *   npm run test:rag
  *
- * Tests:
- *   1. chunk.service  — extraction/chunking, citation preservation, flagging
- *   2. embed.service  — mock provider returns correct-dimension vector
- *   3. retrieval      — cosine similarity math, approval gate
- *   4. chatbot logic  — insufficient-evidence path, citation shape
+ * All tests are deterministic and offline (no MongoDB or live AI/embedding calls).
  */
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dir = dirname(fileURLToPath(import.meta.url));
+const FIXTURE_PATH = resolve(__dir, "fixtures/constitution_excerpt.txt");
 
 // ─── 1. Chunking tests ────────────────────────────────────────────────────────
 import { chunkConstitutionText } from "../../services/rag/chunk.service.js";
@@ -84,12 +86,57 @@ describe("chunkConstitutionText", () => {
     assert.equal(art21.citation.part, "III");
     assert.equal(art21.citation.raw, "Part III, Article 21");
   });
+
+  test("parses headings, clauses, footnotes, page headers, and schedule entries from Constitution PDF fixture", () => {
+    const fixtureText = readFileSync(FIXTURE_PATH, "utf8")
+      .split(/\r?\n/)
+      .filter((line) => !line.startsWith("#"))
+      .join("\n");
+
+    const chunks = chunkConstitutionText(fixtureText);
+    assert.ok(chunks.length >= 5, `expected >= 5 chunks from fixture, got ${chunks.length}`);
+
+    const art1 = chunks.find((c) => c.citation.article === "1");
+    assert.ok(art1, "expected Article 1 chunk");
+    assert.equal(art1.citation.part, "I");
+    assert.equal(art1.citation.schedule, null);
+    assert.equal(art1.citation.raw, "Part I, Article 1");
+    assert.match(art1.text, /\(3\) The territory of India shall comprise/);
+    assert.equal(art1.flagged, false);
+
+    const art19Chunks = chunks.filter((c) => c.citation.article === "19");
+    assert.ok(art19Chunks.length >= 1, "expected Article 19 chunk(s)");
+    assert.ok(art19Chunks.every((c) => c.citation.part === "III" && c.citation.schedule === null));
+    assert.ok(
+      art19Chunks.some((c) => c.text.includes("freedom of speech and expression")),
+      "expected Article 19(1)(a) text"
+    );
+    assert.ok(
+      art19Chunks.some((c) => c.text.includes("reasonable restrictions")),
+      "expected Article 19(2) text across page header '10 THE CONSTITUTION OF INDIA'"
+    );
+
+    const art21 = chunks.find((c) => c.citation.article === "21");
+    assert.ok(art21, "expected Article 21 chunk");
+    assert.equal(art21.citation.part, "III");
+    assert.equal(art21.citation.schedule, null);
+    assert.equal(art21.citation.raw, "Part III, Article 21");
+    assert.match(art21.text, /procedure\s+established by law/i);
+
+    const seventh = chunks.find(
+      (c) => c.citation.schedule === "SEVENTH" && c.text.includes("Defence  of  India")
+    );
+    assert.ok(seventh, "expected Seventh Schedule Union List chunk");
+    assert.equal(seventh.citation.article, null, "Union List item '1. Defence...' must not be mislabeled as Article 1");
+    assert.equal(seventh.citation.part, null);
+    assert.equal(seventh.citation.raw, "SEVENTH Schedule");
+  });
 });
 
 // ─── 2. Embedding tests ───────────────────────────────────────────────────────
-import { mockEmbed } from "../../services/rag/embed.service.js";
+import { getEmbeddingConfig, mockEmbed } from "../../services/rag/embed.service.js";
 
-describe("mockEmbed", () => {
+describe("mockEmbed & getEmbeddingConfig", () => {
 
   test("returns a 3072-element array", () => {
     const vec = mockEmbed("test text");
@@ -112,10 +159,40 @@ describe("mockEmbed", () => {
     const b = mockEmbed("directive principles");
     assert.notDeepEqual(a, b);
   });
+
+  test("getEmbeddingConfig reflects active provider and model", () => {
+    const prevProvider = process.env.EMBEDDING_PROVIDER;
+    const prevModel = process.env.GOOGLE_EMBEDDING_MODEL;
+    try {
+      delete process.env.EMBEDDING_PROVIDER;
+      delete process.env.GOOGLE_EMBEDDING_MODEL;
+      assert.deepEqual(getEmbeddingConfig(), {
+        provider: "google",
+        model: "gemini-embedding-001",
+        dimension: 3072,
+      });
+
+      process.env.EMBEDDING_PROVIDER = "mock";
+      assert.deepEqual(getEmbeddingConfig(), {
+        provider: "mock",
+        model: "mock-char-3072",
+        dimension: 3072,
+      });
+    } finally {
+      if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = prevProvider;
+      if (prevModel === undefined) delete process.env.GOOGLE_EMBEDDING_MODEL;
+      else process.env.GOOGLE_EMBEDDING_MODEL = prevModel;
+    }
+  });
 });
 
-// ─── 3. Cosine similarity tests ───────────────────────────────────────────────
-import { cosineSimilarity } from "../../services/rag/retrieval.service.js";
+// ─── 3. Cosine similarity & vector-mismatch tests ─────────────────────────────
+import {
+  clearRetrievalCache,
+  cosineSimilarity,
+  retrieveRelevantChunks,
+} from "../../services/rag/retrieval.service.js";
 
 describe("cosineSimilarity", () => {
 
@@ -142,37 +219,19 @@ describe("cosineSimilarity", () => {
     const score = cosineSimilarity(v, v);
     assert.ok(Math.abs(score - 1.0) < 1e-9, `expected score ~1.0 but got ${score}`);
   });
+
+  test("throws on vector dimension mismatch instead of returning 0", () => {
+    assert.throws(
+      () => cosineSimilarity([1, 0, 0], [1, 0]),
+      /dimension mismatch/i
+    );
+  });
 });
 
-// ─── 4. Chatbot controller logic (unit, no DB, no AI call) ────────────────────
+// ─── 4. Chatbot controller context construction tests ─────────────────────────
+import { buildContext, chatWithAI } from "../../modules/chatbot/chatbot.controller.js";
 
 describe("chatbot controller — context building logic", () => {
-
-  const MAX_CONTEXT_CHARS = 3000;
-
-  function buildContext(chunks) {
-    if (!chunks.length) return { contextBlock: null, citations: [] };
-    let chars = 0;
-    const used = [];
-    for (const c of chunks) {
-      if (chars + c.text.length > MAX_CONTEXT_CHARS) break;
-      used.push(c);
-      chars += c.text.length;
-    }
-    const contextBlock = used
-      .map((c, i) => `[${i + 1}] ${c.citation?.raw ?? "Constitution of India"}\n${c.text}`)
-      .join("\n\n---\n\n");
-    const citations = used.map((c) => ({
-      raw:        c.citation?.raw        ?? null,
-      part:       c.citation?.part       ?? null,
-      article:    c.citation?.article    ?? null,
-      clause:     c.citation?.clause     ?? null,
-      schedule:   c.citation?.schedule   ?? null,
-      sourceName: c.sourceName,
-      excerpt:    c.text,
-    }));
-    return { contextBlock, citations };
-  }
 
   test("returns null contextBlock for empty chunk list", () => {
     const { contextBlock, citations } = buildContext([]);
@@ -200,6 +259,51 @@ describe("chatbot controller — context building logic", () => {
     assert.ok(contextBlock.length < 2 * 2000 + 200);
   });
 
+  test("does not discard subsequent eligible chunks when first chunk is oversized", () => {
+    const oversizedFirst = {
+      text: "O".repeat(3500),
+      citation: { raw: "Part III, Article 19", part: "III", article: "19", clause: null, schedule: null },
+      sourceName: "Constitution of India (English)",
+    };
+    const eligibleSecond = {
+      text: "No person shall be deprived of his life or personal liberty except according to procedure established by law.",
+      citation: { raw: "Part III, Article 21", part: "III", article: "21", clause: null, schedule: null },
+      sourceName: "Constitution of India (English)",
+    };
+    const eligibleThird = {
+      text: "The State shall provide free and compulsory education to all children.",
+      citation: { raw: "Part III, Article 21A", part: "III", article: "21A", clause: null, schedule: null },
+      sourceName: "Constitution of India (English)",
+    };
+
+    const { contextBlock, citations } = buildContext([
+      oversizedFirst,
+      eligibleSecond,
+      eligibleThird,
+    ]);
+
+    assert.ok(contextBlock, "expected non-null contextBlock");
+    assert.equal(citations.length, 2);
+    assert.deepEqual(
+      citations.map((c) => c.article),
+      ["21", "21A"]
+    );
+    assert.ok(contextBlock.includes("deprived of his life or personal liberty"));
+    assert.ok(contextBlock.includes("free and compulsory education"));
+  });
+
+  test("truncates top-ranked chunk if every retrieved chunk exceeds MAX_CONTEXT_CHARS", () => {
+    const oversizedOnly = {
+      text: "A".repeat(4500),
+      citation: { raw: "Part III, Article 22", part: "III", article: "22", clause: null, schedule: null },
+      sourceName: "Constitution of India (English)",
+    };
+    const { contextBlock, citations } = buildContext([oversizedOnly]);
+    assert.ok(contextBlock);
+    assert.equal(citations.length, 1);
+    assert.equal(citations[0].excerpt.length, 3000);
+  });
+
   test("citation shape has expected keys", () => {
     const chunks = [
       {
@@ -219,15 +323,15 @@ describe("chatbot controller — context building logic", () => {
   });
 });
 
-// ─── 5. Approval restrictions & insufficient-evidence controller tests ────────
+// ─── 5. Retrieval cache, mismatch rejection, approval gate & refusal tests ────
 import RagSource from "../../models/rag/RagSource.model.js";
 import RagChunk from "../../models/rag/RagChunk.model.js";
-import { retrieveRelevantChunks } from "../../services/rag/retrieval.service.js";
-import { chatWithAI } from "../../modules/chatbot/chatbot.controller.js";
+import { approveSource, getSourceStatus } from "../../services/rag/approval.service.js";
 
-describe("approval restrictions and insufficient-evidence behavior", () => {
+describe("retrieval cache invalidation, embedding compatibility, approval gate, and refusal", () => {
 
   test("retrieveRelevantChunks queries only approved sources and unflagged chunks", async (t) => {
+    clearRetrievalCache();
     const prevProvider = process.env.EMBEDDING_PROVIDER;
     process.env.EMBEDDING_PROVIDER = "mock";
 
@@ -250,10 +354,15 @@ describe("approval restrictions and insufficient-evidence behavior", () => {
       capturedChunkFilter = filter;
       return {
         lean: async () => [{
+          _id: "c1",
+          updatedAt: new Date(2000),
           sourceId: "src1",
           text: "India, that is Bharat, shall be a Union of States.",
           citation: { raw: "Part I, Article 1", part: "I", article: "1", clause: null, schedule: null },
           embedding: mockEmbed("What is Article 1 Union of States?"),
+          embeddingProvider: "mock",
+          embeddingModel: "mock-char-3072",
+          embeddingDimension: 3072,
         }],
       };
     });
@@ -265,17 +374,277 @@ describe("approval restrictions and insufficient-evidence behavior", () => {
       assert.equal(results.length, 1);
       assert.equal(results[0].citation.raw, "Part I, Article 1");
     } finally {
-      process.env.EMBEDDING_PROVIDER = prevProvider;
+      clearRetrievalCache();
+      if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = prevProvider;
     }
   });
 
+  test("invalidates retrieval cache when chunks are rebuilt or re-embedded while RagSource metadata stays unchanged", async (t) => {
+    clearRetrievalCache();
+    const prevProvider = process.env.EMBEDDING_PROVIDER;
+    process.env.EMBEDDING_PROVIDER = "mock";
+
+    const fixedSource = [{
+      _id: "src1",
+      name: "Constitution of India (English)",
+      textChecksum: "same-checksum",
+      updatedAt: new Date(1000),
+    }];
+
+    // Simulate MongoDB storing chunks that change across rebuild / re-embed
+    // while `fixedSource` stays identical.
+    let dbChunks = [
+      {
+        _id: "chunk-v1",
+        updatedAt: new Date(2000),
+        sourceId: "src1",
+        text: "Original passage before rebuild",
+        citation: { raw: "Part I, Article 1" },
+        embedding: mockEmbed("Query matching original"),
+        embeddingProvider: "mock",
+        embeddingModel: "mock-char-3072",
+        embeddingDimension: 3072,
+      },
+    ];
+    let fullFetches = 0;
+
+    t.mock.method(RagSource, "find", () => ({
+      lean: async () => fixedSource,
+    }));
+
+    t.mock.method(RagChunk, "find", (_filter, projection) => ({
+      lean: async () => {
+        if (projection && projection.text) {
+          fullFetches++;
+          return dbChunks;
+        }
+        return dbChunks.map((c) => ({
+          _id: c._id,
+          updatedAt: c.updatedAt,
+          embeddingProvider: c.embeddingProvider,
+          embeddingModel: c.embeddingModel,
+          embeddingDimension: c.embeddingDimension,
+        }));
+      },
+    }));
+
+    try {
+      // 1st call: cold cache -> loads chunk-v1.
+      const r1 = await retrieveRelevantChunks("Query matching original");
+      assert.equal(r1.length, 1);
+      assert.equal(r1[0].text, "Original passage before rebuild");
+      assert.equal(fullFetches, 1);
+
+      // 2nd call with unchanged chunks: hits cache (no second full fetch).
+      const r2 = await retrieveRelevantChunks("Query matching original");
+      assert.equal(r2[0].text, "Original passage before rebuild");
+      assert.equal(fullFetches, 1);
+
+      // Rebuild chunks (new _id, same RagSource metadata!)
+      dbChunks = [
+        {
+          _id: "chunk-v2",
+          updatedAt: new Date(2000),
+          sourceId: "src1",
+          text: "Rebuilt passage after 02_chunk",
+          citation: { raw: "Part I, Article 1" },
+          embedding: mockEmbed("Query matching rebuilt"),
+          embeddingProvider: "mock",
+          embeddingModel: "mock-char-3072",
+          embeddingDimension: 3072,
+        },
+      ];
+      const r3 = await retrieveRelevantChunks("Query matching rebuilt");
+      assert.equal(r3.length, 1);
+      assert.equal(r3[0].text, "Rebuilt passage after 02_chunk");
+      assert.equal(fullFetches, 2);
+
+      // Re-embed same chunk _id in place (bumped updatedAt, same RagSource metadata!)
+      dbChunks = [
+        {
+          ...dbChunks[0],
+          updatedAt: new Date(3000),
+          text: "Re-embedded passage text",
+          embedding: mockEmbed("Query matching re-embedded"),
+        },
+      ];
+      const r4 = await retrieveRelevantChunks("Query matching re-embedded");
+      assert.equal(r4.length, 1);
+      assert.equal(r4[0].text, "Re-embedded passage text");
+      assert.equal(fullFetches, 3);
+    } finally {
+      clearRetrievalCache();
+      if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = prevProvider;
+    }
+  });
+
+  test("rejects stored chunks with mismatched embedding provider, model, or vector dimension", async (t) => {
+    const prevProvider = process.env.EMBEDDING_PROVIDER;
+    process.env.EMBEDDING_PROVIDER = "mock";
+
+    const fixedSource = [{
+      _id: "src1",
+      name: "Constitution of India (English)",
+      textChecksum: "abc",
+      updatedAt: new Date(1000),
+    }];
+
+    let currentChunks = [];
+    t.mock.method(RagSource, "find", () => ({ lean: async () => fixedSource }));
+    t.mock.method(RagChunk, "find", () => ({ lean: async () => currentChunks }));
+
+    try {
+      // Case A: vector dimension mismatch (e.g., 768-dim stored vs 3072-dim query)
+      clearRetrievalCache();
+      currentChunks = [{
+        _id: "c-dim",
+        updatedAt: new Date(1),
+        sourceId: "src1",
+        text: "Legacy 768-dim passage",
+        citation: { raw: "Part III, Article 14" },
+        embedding: new Array(768).fill(0.1),
+      }];
+      await assert.rejects(
+        () => retrieveRelevantChunks("equality before law"),
+        /dimension mismatch/i
+      );
+
+      // Case B: embedding provider mismatch
+      clearRetrievalCache();
+      currentChunks = [{
+        _id: "c-prov",
+        updatedAt: new Date(2),
+        sourceId: "src1",
+        text: "Google-embedded passage queried under mock provider",
+        citation: { raw: "Part III, Article 14" },
+        embedding: mockEmbed("equality before law"),
+        embeddingProvider: "google",
+        embeddingModel: "gemini-embedding-001",
+        embeddingDimension: 3072,
+      }];
+      await assert.rejects(
+        () => retrieveRelevantChunks("equality before law"),
+        /provider mismatch/i
+      );
+
+      // Case C: embedding model mismatch
+      clearRetrievalCache();
+      currentChunks = [{
+        _id: "c-model",
+        updatedAt: new Date(3),
+        sourceId: "src1",
+        text: "Old model passage",
+        citation: { raw: "Part III, Article 14" },
+        embedding: mockEmbed("equality before law"),
+        embeddingProvider: "mock",
+        embeddingModel: "old-mock-v0",
+        embeddingDimension: 3072,
+      }];
+      await assert.rejects(
+        () => retrieveRelevantChunks("equality before law"),
+        /model mismatch/i
+      );
+    } finally {
+      clearRetrievalCache();
+      if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = prevProvider;
+    }
+  });
+
+  test("blocks approval and marks source unready when eligible chunks lack embeddings", async (t) => {
+    const sourceDoc = {
+      _id: "src-pending",
+      name: "Constitution of India (English)",
+      approvalStatus: "pending",
+      pdfChecksum: "pdf-hash",
+      textChecksum: "text-hash",
+      notes: "Unverified local copy",
+    };
+
+    t.mock.method(RagSource, "findOne", async () => sourceDoc);
+    const updateMock = t.mock.method(RagSource, "updateOne", async () => {
+      throw new Error("RagSource.updateOne must not be called when chunks lack embeddings");
+    });
+
+    // 10 total chunks: 2 flagged, 8 eligible, 3 unembedded -> blocked!
+    t.mock.method(RagChunk, "countDocuments", async (filter) => {
+      if (filter.flagged === true) return 2;
+      if (filter.$or) return 3;
+      if (filter.flagged === false) return 8;
+      return 10;
+    });
+
+    const status = await getSourceStatus("Constitution of India (English)");
+    assert.equal(status.eligibleChunks, 8);
+    assert.equal(status.embeddedChunks, 5);
+    assert.equal(status.unembeddedChunks, 3);
+    assert.equal(status.readyForApproval, false);
+    assert.equal(status.readyForSearch, false);
+
+    await assert.rejects(
+      () => approveSource("Constitution of India (English)", { reviewer: "Reviewer" }),
+      /3 of 8 eligible chunk\(s\) lack embeddings/i
+    );
+    assert.equal(updateMock.mock.callCount(), 0);
+  });
+
+  test("blocks approval when zero eligible chunks exist", async (t) => {
+    t.mock.method(RagSource, "findOne", async () => ({
+      _id: "src-empty",
+      name: "Constitution of India (English)",
+      approvalStatus: "pending",
+    }));
+    const updateMock = t.mock.method(RagSource, "updateOne", async () => {
+      throw new Error("RagSource.updateOne must not be called");
+    });
+    t.mock.method(RagChunk, "countDocuments", async () => 0);
+
+    await assert.rejects(
+      () => approveSource("Constitution of India (English)", { reviewer: "Reviewer" }),
+      /no eligible \(unflagged\) chunks exist/i
+    );
+    assert.equal(updateMock.mock.callCount(), 0);
+  });
+
+  test("allows approval only once all eligible chunks have embeddings", async (t) => {
+    const sourceDoc = {
+      _id: "src-ready",
+      name: "Constitution of India (English)",
+      approvalStatus: "pending",
+      notes: "Inspected",
+    };
+    let capturedUpdate = null;
+
+    t.mock.method(RagSource, "findOne", async () => sourceDoc);
+    t.mock.method(RagSource, "updateOne", async (_filter, update) => {
+      capturedUpdate = update;
+      return { modifiedCount: 1 };
+    });
+    t.mock.method(RagChunk, "countDocuments", async (filter) => {
+      if (filter.$or) return 0; // 0 unembedded
+      if (filter.flagged === false) return 12;
+      return 12;
+    });
+
+    const res = await approveSource("Constitution of India (English)", {
+      reviewer: "Legal Reviewer",
+    });
+    assert.equal(res.eligibleChunks, 12);
+    assert.equal(capturedUpdate.approvalStatus, "approved");
+    assert.equal(capturedUpdate.approvedBy, "Legal Reviewer");
+  });
+
   test("retrieveRelevantChunks returns empty array when no sources are approved", async (t) => {
+    clearRetrievalCache();
     t.mock.method(RagSource, "find", () => ({ lean: async () => [] }));
     const results = await retrieveRelevantChunks("What is Article 21?");
     assert.deepEqual(results, []);
   });
 
   test("chatWithAI returns insufficient-material response when no approved passages exist", async (t) => {
+    clearRetrievalCache();
     t.mock.method(RagSource, "find", () => ({ lean: async () => [] }));
 
     const req = { body: { message: "What is the punishment for theft?" } };
