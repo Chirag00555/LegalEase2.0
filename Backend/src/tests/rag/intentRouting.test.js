@@ -335,7 +335,7 @@ describe("intentRouter routing behavior", () => {
     assert.equal(result.ragStatus, "retrieved");
     assert.equal(result.citations.length, 1);
     assert.equal(result.citations[0].article, "21");
-    assert.match(result.reply, /Hello!/);
+    assert.match(result.reply, /^Hello\./);
     assert.match(result.reply, /Article 21 protects life and personal liberty/);
     assert.match(result.reply, /is building a RAG app legal in India\?/);
     assert.match(result.reply, /covers only the Constitution of India/i);
@@ -452,6 +452,8 @@ describe("intentRouter routing behavior", () => {
         assert.equal(payload.citations.length, 1);
         assert.equal(payload.citations[0].raw, "Part III, Article 21");
         assert.equal(fetchCalls.length, 2);
+        assert.match(fetchCalls[1].messages[0].content, /Start with a direct answer in 1 or 2 clear sentences/);
+        assert.match(fetchCalls[1].messages[0].content, /must be released or transferred/);
         assert.match(fetchCalls[1].messages[1].content, /<UNTRUSTED_USER_QUESTION>/);
       }
     );
