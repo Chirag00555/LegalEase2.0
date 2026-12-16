@@ -116,7 +116,7 @@ node --env-file=.env scripts/rag/04_approve.js reject --reviewer "Name" --reason
 npm run test:rag
 ```
 
-Expected: **all unit & regression tests pass (39 tests, 0 fail).** Tests run deterministically offline (no MongoDB or live API calls) and cover chunking/citations against a Constitution PDF excerpt fixture, embeddings (`mockEmbed` & `getEmbeddingConfig`), cosine similarity & vector/model/provider mismatch rejection, retrieval cache invalidation, approval readiness blocking, oversized context construction, insufficient-evidence behavior, and flagged-passage CSV export.
+Expected: **all unit & regression tests pass (51 tests, 0 fail).** Tests run deterministically offline (no MongoDB or live API calls) and cover intent classification/routing, chunking/citations against a Constitution PDF excerpt fixture, embeddings (`mockEmbed` & `getEmbeddingConfig`), cosine similarity & vector/model/provider mismatch rejection, retrieval cache invalidation, approval readiness blocking, oversized context construction, insufficient-evidence behavior, and flagged-passage CSV export.
 
 ---
 
@@ -125,8 +125,12 @@ Expected: **all unit & regression tests pass (39 tests, 0 fail).** Tests run det
 Add to `Backend/.env`:
 
 ```env
-# Chat & case analysis LLM (Groq — model: openai/gpt-oss-20b)
+# Chat, case analysis & intent classifier LLM (Groq — model: openai/gpt-oss-20b)
 GROQ_API_KEY=gsk_...
+GROQ_MODEL=openai/gpt-oss-20b
+GROQ_CLASSIFIER_MODEL=openai/gpt-oss-20b
+GROQ_TIMEOUT_MS=15000
+GROQ_CLASSIFIER_TIMEOUT_MS=8000
 
 # Embeddings (required for RAG)
 GOOGLE_AI_API_KEY=AIza...
@@ -146,19 +150,19 @@ RAG_MIN_SCORE=0.60                         # minimum cosine similarity to includ
 User question
      │
      ▼
-retrieveRelevantChunks()         ← retrieval.service.js
-  │  embed query (Google API)
-  │  cosine-search approved chunks in MongoDB
-  │  return top-5 passages + citations
+intentClassifier.service.js      ← Groq Chat Completions (splits mixed parts; fast-path for standalone greetings/info)
      │
      ▼
-chatbot.controller.js
-  │  if no passages → return "insufficient material" response (no AI call)
-  │  if passages found → build context block → call Groq LLM (openai/gpt-oss-20b via chatbot.service.js)
+intentRouter.service.js
+  │  greeting / assistant_info   → fixed concise reply (no embedding)
+  │  out-of-scope / unclear      → scope refusal or clarification (no embedding)
+  │  constitution_question       → retrieveRelevantChunks() (retrieval.service.js)
+  │                                  │  if no passages → "insufficient material" (no AI call)
+  │                                  │  if passages found → Groq LLM (openai/gpt-oss-20b) + citations
      │
      ▼
 Chatbot.jsx
-  │  renders AI answer
+  │  renders AI answer (and any separate notes for mixed prompts)
   └─ renders collapsible "📜 Sources" citation block
 ```
 

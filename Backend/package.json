@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "lint": "eslint .",
-    "test:rag": "node --test src/tests/rag/rag.test.js",
+    "test:rag": "node --test src/tests/rag/rag.test.js src/tests/rag/intentRouting.test.js",
     "rag:ingest": "node --env-file=.env scripts/rag/01_ingest.js",
     "rag:chunk": "node --env-file=.env scripts/rag/02_chunk.js",
     "rag:embed": "node --env-file=.env scripts/rag/03_embed.js",

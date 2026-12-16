@@ -645,9 +645,26 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
 
   test("chatWithAI returns insufficient-material response when no approved passages exist", async (t) => {
     clearRetrievalCache();
+    const prevGroqKey = process.env.GROQ_API_KEY;
+    process.env.GROQ_API_KEY = "test-groq-key";
+
+    t.mock.method(globalThis, "fetch", async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{
+            message: {
+              content: JSON.stringify({
+                parts: [{ type: "constitution_question", text: "What does Article 21 say?" }],
+              }),
+            },
+          }],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    );
     t.mock.method(RagSource, "find", () => ({ lean: async () => [] }));
 
-    const req = { body: { message: "What is the punishment for theft?" } };
+    const req = { body: { message: "What does Article 21 say?" } };
     let statusCode = null;
     let payload = null;
     const res = {
@@ -661,12 +678,17 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
       },
     };
 
-    await chatWithAI(req, res);
-    assert.equal(statusCode, 200);
-    assert.equal(payload.success, true);
-    assert.equal(payload.ragStatus, "no_passages");
-    assert.deepEqual(payload.citations, []);
-    assert.match(payload.reply, /couldn't find relevant passages/i);
+    try {
+      await chatWithAI(req, res);
+      assert.equal(statusCode, 200);
+      assert.equal(payload.success, true);
+      assert.equal(payload.ragStatus, "no_passages");
+      assert.deepEqual(payload.citations, []);
+      assert.match(payload.reply, /couldn't find relevant passages/i);
+    } finally {
+      if (prevGroqKey === undefined) delete process.env.GROQ_API_KEY;
+      else process.env.GROQ_API_KEY = prevGroqKey;
+    }
   });
 
   test("chatWithAI rejects oversized message requests", async () => {
