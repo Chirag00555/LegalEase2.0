@@ -77,6 +77,146 @@ describe("chunkConstitutionText", () => {
     assert.ok(chunks.every((c) => c.citation.article !== "1"), "footnote '1. Ins.' must not become Article 1");
   });
 
+  test("rejects non-numeral PART prose such as PART OF and PART THEREOF while recognizing valid Constitution Parts", () => {
+    const text = [
+      "PART III",
+      "21. Protection of life and personal liberty.—No person shall be deprived of his life.",
+      "PART OF the territory shall remain protected under this article.",
+      "PART THEREOF may be regulated by Parliament.",
+      "part in the proceedings of the House.",
+      "Part shall, subject to the provisions of any law, remain in force.",
+      "PART A—General.",
+      "[PART IX",
+      "243. Definitions.—In this Part, unless the context otherwise requires, Panchayat means an institution.",
+      "[PART IXA",
+      "243P. Definitions.—In this Part, Committee means a Committee constituted under article 243S.",
+      "PART XXV",
+      "395. Repeals.—The Indian Independence Act, 1947 is hereby repealed.",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    const partLabels = chunks.map((c) => c.citation.part);
+    assert.ok(!partLabels.includes("OF"), "PART OF must not become a Part");
+    assert.ok(!partLabels.includes("THEREOF"), "PART THEREOF must not become a Part");
+    assert.ok(!partLabels.includes("IN"), "part in must not become a Part");
+    assert.ok(!partLabels.includes("SHALL"), "Part shall must not become a Part");
+    assert.ok(!partLabels.includes("A"), "PART A must not become a Part");
+
+    const art21 = chunks.find((c) => c.citation.article === "21");
+    assert.equal(art21?.citation.part, "III");
+    assert.ok(art21?.text.includes("PART OF the territory"));
+    assert.ok(art21?.text.includes("PART THEREOF may be regulated"));
+
+    assert.equal(chunks.find((c) => c.citation.article === "243")?.citation.part, "IX");
+    assert.equal(chunks.find((c) => c.citation.article === "243P")?.citation.part, "IXA");
+    assert.equal(chunks.find((c) => c.citation.article === "395")?.citation.part, "XXV");
+  });
+
+  test("ignores numbered footnotes (including overlapping numbers and split lines) while detecting real and alphanumeric Articles", () => {
+    const text = [
+      "PART III",
+      "21. Protection of life and personal liberty.—No person shall be deprived of his life or personal liberty except according to procedure established by law.",
+      "2",
+      "[21A. Right to education.—The State shall provide free and compulsory education to all children of the age of six to fourteen years.]",
+      "1. Subs. by the Constitution (First Amendment) Act, 1951, s. 3, for certain words (w.e.f. 18-6-1951).",
+      "2.  Ins. by the Constitution (Eighty-sixth Amendment) Act, 2002, s. 2 (w.e.f. 1-4-2010).",
+      "3. Omitted by the Constitution (Forty-fourth Amendment) Act, 1978, s. 2 (w.e.f. 20-6-1979).",
+      "2. Sub-heading \"Right to Property\" omitted by s. 5, ibid. (w.e.f. 20-6-1979).",
+      "2.",
+      "Ins. by split-line footnote (w.e.f. 1-1-2000).",
+      "PART XII",
+      "300A. Persons not to be deprived of property save by authority of law.—No person shall be deprived of his property save by authority of law.",
+      "PART XX",
+      "368.",
+      "1",
+      "[Power of Parliament to amend the Constitution and procedure therefor].—(1) Notwithstanding anything in this Constitution, Parliament may amend this Constitution.",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+
+    assert.ok(
+      chunks.every((c) => !["1", "2", "3"].includes(c.citation.article)),
+      `footnote numbers 1/2/3 must not create Article citations; saw: ${JSON.stringify(chunks.map((c) => c.citation))}`
+    );
+
+    const art21a = chunks.find((c) => c.citation.article === "21A");
+    assert.ok(art21a, "expected Article 21A chunk");
+    assert.equal(art21a.citation.part, "III");
+    assert.equal(art21a.citation.raw, "Part III, Article 21A");
+    assert.ok(art21a.text.includes("2.  Ins. by the Constitution (Eighty-sixth Amendment) Act, 2002"));
+    assert.ok(art21a.text.includes("3. Omitted by the Constitution (Forty-fourth Amendment) Act, 1978"));
+    assert.ok(art21a.text.includes("1. Subs. by the Constitution (First Amendment) Act, 1951"));
+
+    const art300a = chunks.find((c) => c.citation.article === "300A");
+    assert.ok(art300a, "expected alphanumeric Article 300A chunk");
+    assert.equal(art300a.citation.part, "XII");
+    assert.equal(art300a.citation.raw, "Part XII, Article 300A");
+
+    const art368 = chunks.find((c) => c.citation.article === "368");
+    assert.ok(art368, "expected split-line Article 368 chunk");
+    assert.equal(art368.citation.part, "XX");
+    assert.equal(art368.citation.raw, "Part XX, Article 368");
+    assert.ok(art368.text.includes("Power of Parliament to amend the Constitution"));
+  });
+
+  test("handles valid Article numbers that overlap with footnote numbers (Articles 1, 2, 3)", () => {
+    const text = [
+      "PART I",
+      "1. Name and territory of the Union.—(1) India, that is Bharat, shall be a Union of States.",
+      "2. Admission or establishment of new States.—Parliament may by law admit into the Union, or establish, new States.",
+      "1. Subs. by the Constitution (Seventh Amendment) Act, 1956, s. 2 (w.e.f. 1-11-1956).",
+      "2. Ins. by the Constitution (Thirty-fifth Amendment) Act, 1974, s. 2 (w.e.f. 1-3-1975).",
+      "3. Formation of new States and alteration of areas, boundaries or names of existing States.—Parliament may by law form a new State.",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    const art1 = chunks.find((c) => c.citation.article === "1");
+    const art2 = chunks.find((c) => c.citation.article === "2");
+    const art3 = chunks.find((c) => c.citation.article === "3");
+
+    assert.equal(art1?.citation.raw, "Part I, Article 1");
+    assert.equal(art2?.citation.raw, "Part I, Article 2");
+    assert.ok(art2?.text.includes("1. Subs. by the Constitution"));
+    assert.ok(art2?.text.includes("2. Ins. by the Constitution"));
+    assert.equal(art3?.citation.raw, "Part I, Article 3");
+    assert.equal(chunks.filter((c) => c.citation.article === "2").length, 1);
+  });
+
+  test("isolates Sixth Schedule sub-parts, Table of Contents, and Appendices from Constitution citations", () => {
+    const text = [
+      "CONTENTS",
+      "PART I",
+      "1. Name and territory of the Union.",
+      "TWELFTH SCHEDULE—Municipalities.",
+      "WE,  THE  PEOPLE  OF  INDIA,  having  solemnly  resolved  to  constitute India into a Republic.",
+      "PART III",
+      "14. Equality before law.—The State shall not deny to any person equality before the law.",
+      "[article 14 or article 19]:",
+      "SIXTH SCHEDULE",
+      "PART I",
+      "1. The North Cachar Hills District.",
+      "APPENDIX I",
+      "THE FIRST SCHEDULE",
+      "PART III",
+      "Article 2:",
+      "2. Garati 76 Pochagar Haldibari 0.79",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    assert.equal(
+      chunks.find((c) => c.text.includes("14. Equality before law"))?.citation.raw,
+      "Part III, Article 14"
+    );
+    assert.equal(
+      chunks.find((c) => c.text.includes("The North Cachar Hills District"))?.citation.raw,
+      "SIXTH Schedule"
+    );
+    const appendixChunk = chunks.find((c) => c.text.includes("Garati 76 Pochagar"));
+    assert.equal(appendixChunk?.citation.part, null);
+    assert.equal(appendixChunk?.citation.article, null);
+    assert.equal(appendixChunk?.citation.schedule, null);
+  });
+
   test("resets Schedule context when a new Part begins", () => {
     const text = `TWELFTH SCHEDULE\n(Article 243W)\nMunicipalities\nPART III\nARTICLE 21\nProtection of life and personal liberty.`;
     const chunks = chunkConstitutionText(text);
