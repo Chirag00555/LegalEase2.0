@@ -67,7 +67,12 @@ JWT_SECRET=your_jwt_secret
 JWT_EXPIRES_IN=7d
 
 # AI Configuration
-GROQ_API_KEY=your_groq_api_key
+GROQ_API_KEY=your_groq_api_key              # Used by Groq models (openai/gpt-oss-20b)
+
+# RAG / Embeddings (see Backend/docs/RAG_SETUP.md for Constitution ingestion steps)
+EMBEDDING_PROVIDER=google
+GOOGLE_AI_API_KEY=your_google_ai_api_key
+GOOGLE_EMBEDDING_MODEL=gemini-embedding-001
 
 # Cloudinary (Image Storage)
 CLOUDINARY_CLOUD_NAME=your_cloud_name

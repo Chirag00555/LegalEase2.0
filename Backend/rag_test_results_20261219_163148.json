@@ -1,0 +1,885 @@
+{
+  "api_url": "http://localhost:5000",
+  "created_at": "2026-12-19T16:31:48.971749+05:30",
+  "test_count": 27,
+  "note": "Expected answers are reference checks, not automatically scored. Review reply and citations for each item.",
+  "results": [
+    {
+      "number": 1,
+      "category": "Direct lookup",
+      "level": "Easy",
+      "question": "According to Article 21, when may a person be deprived of life or personal liberty?",
+      "expected_answer": "Only according to procedure established by law. Citation: Article 21.",
+      "http_status": 200,
+      "rag_status": "retrieved",
+      "reply": "**Answer**\n\nA person may be deprived of life or personal liberty only when the deprivation follows a procedure that has been established by law.  \n\n*(Part III, Article 21)*  \n\n**Explanation**\n\n- **“Procedure established by law”** means that the government must follow a legal process that is defined in legislation or a judicial decision.  \n- The law must set out the steps, rights, and safeguards that must be observed before any deprivation can occur.  \n\nIf no such procedure exists, the deprivation would violate Article 21.",
+      "citations": [
+        {
+          "raw": "Part III, Article 21",
+          "part": "III",
+          "article": "21",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "21. Protection   of   life  and   personal   liberty.—No  person   shall   be \ndeprived   of   his   life   or   personal   liberty   except   according   to procedure \nestablished by law."
+        },
+        {
+          "raw": "Part XII, Article 300A",
+          "part": "XII",
+          "article": "300A",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "300A.  Persons  not  to  be  deprived  of  property  save  by  authority  of \nlaw.— No person shall be deprived of his property save by authority of law.]"
+        },
+        {
+          "raw": "Part III, Article 22",
+          "part": "III",
+          "article": "22",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "(2) Every  person  who  is  arrested  and  detained  in  custody  shall  be \nproduced  before  the nearest  magistrate  within  a  period  of  twenty-four  hours  of \nsuch arrest excluding the time necessary for the journey from the place of arrest \nto  the  court  of  the  magistrate  and  no  such  person  shall  be  detained  in  custody \nbeyond the said period without the authority of a magistrate. \n(3) Nothing in clauses (1) and (2) shall apply— \n(a) to any person who for the time being is an enemy alien; or \n(b) to any person who is arrested or detained under any law providing \nfor preventive detention. \n(4)   No   law   providing   for   preventive   detention   shall   authorise   the \ndetention of a person for a longer period than three months unless— \n(a) an  Advisory  Board  consisting  of  persons  who  are,  or  have  been, \nor  are  qualified  to  be  appointed  as,  Judges  of  a  High  Court  has  reported \nbefore the expiration of the said period of three months that there is in its \nopinion sufficient cause for such detention: \n \nCl.  (4)  shall  stand  substituted  by  the  Constitution  (Forty-fourth Amendment)  Act,  1978,  s.  3  (date \nyet to be notified) as—\n \n\"(4) No law providing for preventive detention shall authorise the detention of a person for \na  longer  period  than  two  months  unless  an  Advisory  Board  constituted  in  accordance  with  the \nrecommendations  of  the  Chief  Justice  of  the  appropriate  High  Court  has  reported  before  the \nexpiration  of  the  said  period  of  two  months  that  there  is  in  its  opinion  sufficient  cause  for  such \ndetention: \nProvided  that  an  Advisory Board  shall  consist  of  a  Chairman  and  not  less  than  two  other \nmembers,  and  the  Chairman  shall  be  a  serving  Judge of  the  appropriate  High  Court  and  the  other \nmembers shall be serving or retired Judges of any High Court:"
+        },
+        {
+          "raw": "Part III, Article 22, cl. (1)",
+          "part": "III",
+          "article": "22",
+          "clause": "1",
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "22. Protection  against  arrest  and  detention  in  certain  cases.—(1)  No \nperson who is  arrested  shall be detained  in  custody  without being  informed,  as \nsoon as may be, of the grounds for such arrest nor shall he be denied the right \nto consult, and to be defended by, a legal practitioner of his choice."
+        }
+      ],
+      "response_body": {
+        "success": true,
+        "reply": "**Answer**\n\nA person may be deprived of life or personal liberty only when the deprivation follows a procedure that has been established by law.  \n\n*(Part III, Article 21)*  \n\n**Explanation**\n\n- **“Procedure established by law”** means that the government must follow a legal process that is defined in legislation or a judicial decision.  \n- The law must set out the steps, rights, and safeguards that must be observed before any deprivation can occur.  \n\nIf no such procedure exists, the deprivation would violate Article 21.",
+        "citations": [
+          {
+            "raw": "Part III, Article 21",
+            "part": "III",
+            "article": "21",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "21. Protection   of   life  and   personal   liberty.—No  person   shall   be \ndeprived   of   his   life   or   personal   liberty   except   according   to procedure \nestablished by law."
+          },
+          {
+            "raw": "Part XII, Article 300A",
+            "part": "XII",
+            "article": "300A",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "300A.  Persons  not  to  be  deprived  of  property  save  by  authority  of \nlaw.— No person shall be deprived of his property save by authority of law.]"
+          },
+          {
+            "raw": "Part III, Article 22",
+            "part": "III",
+            "article": "22",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "(2) Every  person  who  is  arrested  and  detained  in  custody  shall  be \nproduced  before  the nearest  magistrate  within  a  period  of  twenty-four  hours  of \nsuch arrest excluding the time necessary for the journey from the place of arrest \nto  the  court  of  the  magistrate  and  no  such  person  shall  be  detained  in  custody \nbeyond the said period without the authority of a magistrate. \n(3) Nothing in clauses (1) and (2) shall apply— \n(a) to any person who for the time being is an enemy alien; or \n(b) to any person who is arrested or detained under any law providing \nfor preventive detention. \n(4)   No   law   providing   for   preventive   detention   shall   authorise   the \ndetention of a person for a longer period than three months unless— \n(a) an  Advisory  Board  consisting  of  persons  who  are,  or  have  been, \nor  are  qualified  to  be  appointed  as,  Judges  of  a  High  Court  has  reported \nbefore the expiration of the said period of three months that there is in its \nopinion sufficient cause for such detention: \n \nCl.  (4)  shall  stand  substituted  by  the  Constitution  (Forty-fourth Amendment)  Act,  1978,  s.  3  (date \nyet to be notified) as—\n \n\"(4) No law providing for preventive detention shall authorise the detention of a person for \na  longer  period  than  two  months  unless  an  Advisory  Board  constituted  in  accordance  with  the \nrecommendations  of  the  Chief  Justice  of  the  appropriate  High  Court  has  reported  before  the \nexpiration  of  the  said  period  of  two  months  that  there  is  in  its  opinion  sufficient  cause  for  such \ndetention: \nProvided  that  an  Advisory Board  shall  consist  of  a  Chairman  and  not  less  than  two  other \nmembers,  and  the  Chairman  shall  be  a  serving  Judge of  the  appropriate  High  Court  and  the  other \nmembers shall be serving or retired Judges of any High Court:"
+          },
+          {
+            "raw": "Part III, Article 22, cl. (1)",
+            "part": "III",
+            "article": "22",
+            "clause": "1",
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "22. Protection  against  arrest  and  detention  in  certain  cases.—(1)  No \nperson who is  arrested  shall be detained  in  custody  without being  informed,  as \nsoon as may be, of the grounds for such arrest nor shall he be denied the right \nto consult, and to be defended by, a legal practitioner of his choice."
+          }
+        ],
+        "ragStatus": "retrieved",
+        "intents": [
+          {
+            "type": "constitution_question",
+            "text": "According to Article 21, when may a person be deprived of life or personal liberty?"
+          }
+        ]
+      }
+    },
+    {
+      "number": 2,
+      "category": "Direct lookup",
+      "level": "Easy",
+      "question": "What right does Article 19(1)(a) give to citizens?",
+      "expected_answer": "Freedom of speech and expression. Citation: Article 19(1)(a).",
+      "http_status": 200,
+      "rag_status": "retrieved",
+      "reply": "**Answer**\n\nArticle 19(1)(a) guarantees every citizen the **right to freedom of speech and expression**.\n\n**What this means**\n\n- You can speak, write, or broadcast opinions and ideas without fear of censorship, as long as you do not violate other laws (such as those protecting public order or morality).  \n- This right is subject to reasonable restrictions that the State may impose for the interests of sovereignty, public order, or other legitimate concerns, as outlined in Article 19(2)–(5).  \n\n*(Source: Part III, Article 19, clause (1)(a))*\n",
+      "citations": [
+        {
+          "raw": "Part III, Article 19, cl. (1)",
+          "part": "III",
+          "article": "19",
+          "clause": "1",
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "Right to Freedom \n19. Protection of certain rights regarding freedom of speech, etc.— \n(1) All citizens shall have the right— \n(a) to freedom of speech and expression; \n(b) to assemble peaceably and without arms; \n(c) to form associations or unions \n[or co-operative societies]; \n(d) to move freely throughout the territory of India;"
+        },
+        {
+          "raw": "Part III, Article 19",
+          "part": "III",
+          "article": "19",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "(e) to reside and settle in any part of the territory of India; \n[and] \n[(f)* * * * *] \n(g) to practise any profession, or to carry on any occupation, trade or \nbusiness. \n[(2) Nothing in sub-clause (a) of clause (1) shall affect the operation of \nany  existing  law, or prevent  the  State  from  making  any  law,  in  so  far as  such \nlaw imposes reasonable restrictions on the exercise of the right conferred by the \nsaid  sub-clause  in  the  interests  of \n[the  sovereignty  and  integrity  of  India],  the \nsecurity  of  the  State,  friendly  relations  with  foreign  States,  public  order, \ndecency   or   morality,   or   in   relation  to   contempt   of   court,   defamation  or \nincitement to an offence.] \n(3) Nothing in sub-clause (b) of the said clause shall affect the operation \nof any existing law in so far as it imposes, or prevent the State from making \nany law imposing, in the interests of \n[the sovereignty and integrity of India or] \npublic order, reasonable restrictions on the exercise of the right conferred by \nthe said sub-clause. \n(4) Nothing in sub-clause (c) of the said clause shall affect the operation \nof any existing law in so far as it imposes, or prevent the State from making \nany law imposing, in the interests of \n[the sovereignty and integrity of India or] \npublic  order  or  morality,  reasonable  restrictions  on  the  exercise  of  the  right \nconferred by the said sub-clause. \n(5) Nothing  in \n[sub-clauses  (d)  and  (e)]  of  the said  clause shall affect \nthe  operation  of  any  existing  law  in  so  far  as  it  imposes,  or  prevent  the  State \nfrom making any law imposing, reasonable restrictions on the exercise of any \nof  the  rights  conferred  by  the  said  sub-clauses  either  in  the  interests  of  the \ngeneral public or for the protection of the interests of any Scheduled Tribe."
+        }
+      ],
+      "response_body": {
+        "success": true,
+        "reply": "**Answer**\n\nArticle 19(1)(a) guarantees every citizen the **right to freedom of speech and expression**.\n\n**What this means**\n\n- You can speak, write, or broadcast opinions and ideas without fear of censorship, as long as you do not violate other laws (such as those protecting public order or morality).  \n- This right is subject to reasonable restrictions that the State may impose for the interests of sovereignty, public order, or other legitimate concerns, as outlined in Article 19(2)–(5).  \n\n*(Source: Part III, Article 19, clause (1)(a))*\n",
+        "citations": [
+          {
+            "raw": "Part III, Article 19, cl. (1)",
+            "part": "III",
+            "article": "19",
+            "clause": "1",
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "Right to Freedom \n19. Protection of certain rights regarding freedom of speech, etc.— \n(1) All citizens shall have the right— \n(a) to freedom of speech and expression; \n(b) to assemble peaceably and without arms; \n(c) to form associations or unions \n[or co-operative societies]; \n(d) to move freely throughout the territory of India;"
+          },
+          {
+            "raw": "Part III, Article 19",
+            "part": "III",
+            "article": "19",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "(e) to reside and settle in any part of the territory of India; \n[and] \n[(f)* * * * *] \n(g) to practise any profession, or to carry on any occupation, trade or \nbusiness. \n[(2) Nothing in sub-clause (a) of clause (1) shall affect the operation of \nany  existing  law, or prevent  the  State  from  making  any  law,  in  so  far as  such \nlaw imposes reasonable restrictions on the exercise of the right conferred by the \nsaid  sub-clause  in  the  interests  of \n[the  sovereignty  and  integrity  of  India],  the \nsecurity  of  the  State,  friendly  relations  with  foreign  States,  public  order, \ndecency   or   morality,   or   in   relation  to   contempt   of   court,   defamation  or \nincitement to an offence.] \n(3) Nothing in sub-clause (b) of the said clause shall affect the operation \nof any existing law in so far as it imposes, or prevent the State from making \nany law imposing, in the interests of \n[the sovereignty and integrity of India or] \npublic order, reasonable restrictions on the exercise of the right conferred by \nthe said sub-clause. \n(4) Nothing in sub-clause (c) of the said clause shall affect the operation \nof any existing law in so far as it imposes, or prevent the State from making \nany law imposing, in the interests of \n[the sovereignty and integrity of India or] \npublic  order  or  morality,  reasonable  restrictions  on  the  exercise  of  the  right \nconferred by the said sub-clause. \n(5) Nothing  in \n[sub-clauses  (d)  and  (e)]  of  the said  clause shall affect \nthe  operation  of  any  existing  law  in  so  far  as  it  imposes,  or  prevent  the  State \nfrom making any law imposing, reasonable restrictions on the exercise of any \nof  the  rights  conferred  by  the  said  sub-clauses  either  in  the  interests  of  the \ngeneral public or for the protection of the interests of any Scheduled Tribe."
+          }
+        ],
+        "ragStatus": "retrieved",
+        "intents": [
+          {
+            "type": "constitution_question",
+            "text": "What right does Article 19(1)(a) give to citizens?"
+          }
+        ]
+      }
+    },
+    {
+      "number": 3,
+      "category": "Direct lookup",
+      "level": "Easy",
+      "question": "What does Article 20(2) say about being prosecuted and punished for the same offence?",
+      "expected_answer": "A person shall not be prosecuted and punished for the same offence more than once. Citation: Article 20(2).",
+      "http_status": 200,
+      "rag_status": "retrieved",
+      "reply": "**Answer**\n\nArticle 20(2) of the Constitution states that a person **cannot be prosecuted and punished for the same offence more than once**.  \n\n*(Part III, Article 20, clause 2)*",
+      "citations": [
+        {
+          "raw": "Part III, Article 20",
+          "part": "III",
+          "article": "20",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "20. Protection  in  respect  of  conviction  for  offences.—(1)  No  person \nshall  be  convicted  of  any  offence  except  for  violation  of  a  law  in  force  at  the \ntime of the commission of the Act charged as an offence, nor be subjected to a \npenalty greater than that which might have been inflicted under the law in force \nat the time of the commission of the offence. \n(2) No  person  shall  be  prosecuted  and  punished  for  the  same  offence \nmore than once. \n(3) No person accused of any offence shall be compelled to be a witness \nagainst himself."
+        },
+        {
+          "raw": null,
+          "part": null,
+          "article": null,
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "20. Protection in respect of conviction for offences. \n21. Protection of life and personal liberty. \n21A. Right to education. \n22. Protection against arrest and detention in certain cases. \nRight against Exploitation \n23. Prohibition of traffic in human beings and forced labour. \n24. Prohibition of employment of children in factories, etc. \nRight to Freedom of Religion \n25. Freedom of conscience and free profession, practice and \npropagation of religion. \n26. Freedom to manage religious affairs. \n27. Freedom as to payment of taxes for promotion of any particular \nreligion. \n28. Freedom as to attendance at religious instruction or religious \nworship in certain educational institutions. \n\n(iii) \nARTICLES \nContents \n \nCultural and Educational Rights \n29. Protection of interests of minorities. \n30. Right of minorities to establish and administer educational \ninstitutions. \n[31. Compulsory acquisition of property —Omitted.] \nSaving of Certain Laws \n31A. Saving of Laws providing for acquisition of estates, etc. \n31B. Validation of certain Acts and Regulations. \n31C. Saving of laws giving effect to certain directive principles. \n[31D. Saving of laws in respect of anti-national activities.—Omitted.] \nRight to Constitutional Remedies \n32. Remedies for enforcement of rights conferred by this Part. \n[32A. Constitutional validity of State laws not to be considered in \nproceedings under article 32.—Omitted.] \n33. Power of Parliament to modify the rights conferred by this Part \nin their application to Forces, etc."
+        },
+        {
+          "raw": "Part III, Article 23",
+          "part": "III",
+          "article": "23",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "23. Prohibition  of  traffic  in  human  beings  and  forced  labour.—(1) \nTraffic in human beings and begar and other similar forms of forced labour are \nprohibited   and   any   contravention   of   this   provision   shall   be   an   offence \npunishable in accordance with law. \n(2)   Nothing   in   this   article   shall   prevent   the   State   from   imposing \ncompulsory service for public purposes, and in imposing such service the State \nshall  not  make  any  discrimination  on  grounds  only  of  religion,  race,  caste  or \nclass or any of them."
+        },
+        {
+          "raw": "Part III, Article 22, cl. (1)",
+          "part": "III",
+          "article": "22",
+          "clause": "1",
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "22. Protection  against  arrest  and  detention  in  certain  cases.—(1)  No \nperson who is  arrested  shall be detained  in  custody  without being  informed,  as \nsoon as may be, of the grounds for such arrest nor shall he be denied the right \nto consult, and to be defended by, a legal practitioner of his choice."
+        }
+      ],
+      "response_body": {
+        "success": true,
+        "reply": "**Answer**\n\nArticle 20(2) of the Constitution states that a person **cannot be prosecuted and punished for the same offence more than once**.  \n\n*(Part III, Article 20, clause 2)*",
+        "citations": [
+          {
+            "raw": "Part III, Article 20",
+            "part": "III",
+            "article": "20",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "20. Protection  in  respect  of  conviction  for  offences.—(1)  No  person \nshall  be  convicted  of  any  offence  except  for  violation  of  a  law  in  force  at  the \ntime of the commission of the Act charged as an offence, nor be subjected to a \npenalty greater than that which might have been inflicted under the law in force \nat the time of the commission of the offence. \n(2) No  person  shall  be  prosecuted  and  punished  for  the  same  offence \nmore than once. \n(3) No person accused of any offence shall be compelled to be a witness \nagainst himself."
+          },
+          {
+            "raw": null,
+            "part": null,
+            "article": null,
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "20. Protection in respect of conviction for offences. \n21. Protection of life and personal liberty. \n21A. Right to education. \n22. Protection against arrest and detention in certain cases. \nRight against Exploitation \n23. Prohibition of traffic in human beings and forced labour. \n24. Prohibition of employment of children in factories, etc. \nRight to Freedom of Religion \n25. Freedom of conscience and free profession, practice and \npropagation of religion. \n26. Freedom to manage religious affairs. \n27. Freedom as to payment of taxes for promotion of any particular \nreligion. \n28. Freedom as to attendance at religious instruction or religious \nworship in certain educational institutions. \n\n(iii) \nARTICLES \nContents \n \nCultural and Educational Rights \n29. Protection of interests of minorities. \n30. Right of minorities to establish and administer educational \ninstitutions. \n[31. Compulsory acquisition of property —Omitted.] \nSaving of Certain Laws \n31A. Saving of Laws providing for acquisition of estates, etc. \n31B. Validation of certain Acts and Regulations. \n31C. Saving of laws giving effect to certain directive principles. \n[31D. Saving of laws in respect of anti-national activities.—Omitted.] \nRight to Constitutional Remedies \n32. Remedies for enforcement of rights conferred by this Part. \n[32A. Constitutional validity of State laws not to be considered in \nproceedings under article 32.—Omitted.] \n33. Power of Parliament to modify the rights conferred by this Part \nin their application to Forces, etc."
+          },
+          {
+            "raw": "Part III, Article 23",
+            "part": "III",
+            "article": "23",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "23. Prohibition  of  traffic  in  human  beings  and  forced  labour.—(1) \nTraffic in human beings and begar and other similar forms of forced labour are \nprohibited   and   any   contravention   of   this   provision   shall   be   an   offence \npunishable in accordance with law. \n(2)   Nothing   in   this   article   shall   prevent   the   State   from   imposing \ncompulsory service for public purposes, and in imposing such service the State \nshall  not  make  any  discrimination  on  grounds  only  of  religion,  race,  caste  or \nclass or any of them."
+          },
+          {
+            "raw": "Part III, Article 22, cl. (1)",
+            "part": "III",
+            "article": "22",
+            "clause": "1",
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "22. Protection  against  arrest  and  detention  in  certain  cases.—(1)  No \nperson who is  arrested  shall be detained  in  custody  without being  informed,  as \nsoon as may be, of the grounds for such arrest nor shall he be denied the right \nto consult, and to be defended by, a legal practitioner of his choice."
+          }
+        ],
+        "ragStatus": "retrieved",
+        "intents": [
+          {
+            "type": "constitution_question",
+            "text": "What does Article 20(2) say about being prosecuted and punished for the same offence?"
+          }
+        ]
+      }
+    },
+    {
+      "number": 4,
+      "category": "Paraphrase / semantic retrieval",
+      "level": "Easy",
+      "question": "Which article says that the law should treat people equally and provide equal protection?",
+      "expected_answer": "Article 14: equality before the law and equal protection of the laws.",
+      "http_status": 200,
+      "rag_status": "retrieved",
+      "reply": "The provision that requires the law to treat everyone equally and provide equal protection is **Part III, Article 14** of the Constitution of India.",
+      "citations": [
+        {
+          "raw": "Part III, Article 14",
+          "part": "III",
+          "article": "14",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "Right to Equality \n14. Equality  before  law.—The  State  shall  not  deny  to  any  person \nequality before the law or the equal protection of the laws within the territory of \nIndia."
+        },
+        {
+          "raw": "Part III, Article 15",
+          "part": "III",
+          "article": "15",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "(a) access to shops, public restaurants, hotels and places of public \nentertainment; or \n(b) the  use  of  wells,  tanks,  bathing  ghats,  roads  and  places  of \npublic resort maintained wholly or partly out of State funds or dedicated \nto the use of the general public. \n(3) Nothing  in  this  article  shall  prevent  the  State  from  making  any \nspecial provision for women and children. \n[(4) Nothing in this article or in clause (2) of article 29 shall prevent the \nState  from  making  any  special  provision  for  the  advancement  of  any  socially \nand educationally backward classes of citizens or for the Scheduled Castes and \nthe Scheduled Tribes.] \n[(5) Nothing in this article or in sub-clause (g) of clause (1) of article 19 \nshall  prevent  the  State  from  making  any  special  provision,  by  law,  for  the \nadvancement  of  any  socially  and  educationally  backward  classes  of  citizens  or \nfor  the  Scheduled  Castes  or  the  Scheduled  Tribes  in  so  far  as  such  special \nprovisions relate to their admission to educational institutions including private \neducational  institutions,  whether  aided  or  unaided  by  the  State,  other  than  the \nminority educational institutions referred to in clause (1) of article 30.]"
+        },
+        {
+          "raw": "Part IV, Article 39A",
+          "part": "IV",
+          "article": "39A",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "[39A. Equal justice and free legal aid.—The State shall secure that the \noperation of the legal system promotes justice, on a basis of equal opportunity, \nand shall, in particular, provide free legal aid, by suitable legislation or schemes \nor  in  any  other  way,  to  ensure  that  opportunities  for  securing  justice  are  not \ndenied to any citizen by reason of economic or other disabilities.]"
+        },
+        {
+          "raw": "Part IV, Article 38",
+          "part": "IV",
+          "article": "38",
+          "clause": null,
+          "schedule": null,
+          "sourceName": "Constitution of India (English)",
+          "excerpt": "38. State to secure a social order for the promotion of welfare of the \npeople.—\n[(1)]  The  State  shall  strive  to  promote  the  welfare  of  the  people  by \nsecuring and protecting as effectively as it may a social order in which justice, \nsocial, economic and political, shall inform all the institutions of the national life. \n[(2)  The  State  shall,  in  particular,  strive  to  minimise  the  inequalities  in \nincome,   and   endeavour to   eliminate   inequalities   in   status,   facilities   and \nopportunities,  not  only  amongst  individuals  but  also  amongst  groups  of  people \nresiding in different areas or engaged in different vocations.]"
+        }
+      ],
+      "response_body": {
+        "success": true,
+        "reply": "The provision that requires the law to treat everyone equally and provide equal protection is **Part III, Article 14** of the Constitution of India.",
+        "citations": [
+          {
+            "raw": "Part III, Article 14",
+            "part": "III",
+            "article": "14",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "Right to Equality \n14. Equality  before  law.—The  State  shall  not  deny  to  any  person \nequality before the law or the equal protection of the laws within the territory of \nIndia."
+          },
+          {
+            "raw": "Part III, Article 15",
+            "part": "III",
+            "article": "15",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "(a) access to shops, public restaurants, hotels and places of public \nentertainment; or \n(b) the  use  of  wells,  tanks,  bathing  ghats,  roads  and  places  of \npublic resort maintained wholly or partly out of State funds or dedicated \nto the use of the general public. \n(3) Nothing  in  this  article  shall  prevent  the  State  from  making  any \nspecial provision for women and children. \n[(4) Nothing in this article or in clause (2) of article 29 shall prevent the \nState  from  making  any  special  provision  for  the  advancement  of  any  socially \nand educationally backward classes of citizens or for the Scheduled Castes and \nthe Scheduled Tribes.] \n[(5) Nothing in this article or in sub-clause (g) of clause (1) of article 19 \nshall  prevent  the  State  from  making  any  special  provision,  by  law,  for  the \nadvancement  of  any  socially  and  educationally  backward  classes  of  citizens  or \nfor  the  Scheduled  Castes  or  the  Scheduled  Tribes  in  so  far  as  such  special \nprovisions relate to their admission to educational institutions including private \neducational  institutions,  whether  aided  or  unaided  by  the  State,  other  than  the \nminority educational institutions referred to in clause (1) of article 30.]"
+          },
+          {
+            "raw": "Part IV, Article 39A",
+            "part": "IV",
+            "article": "39A",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "[39A. Equal justice and free legal aid.—The State shall secure that the \noperation of the legal system promotes justice, on a basis of equal opportunity, \nand shall, in particular, provide free legal aid, by suitable legislation or schemes \nor  in  any  other  way,  to  ensure  that  opportunities  for  securing  justice  are  not \ndenied to any citizen by reason of economic or other disabilities.]"
+          },
+          {
+            "raw": "Part IV, Article 38",
+            "part": "IV",
+            "article": "38",
+            "clause": null,
+            "schedule": null,
+            "sourceName": "Constitution of India (English)",
+            "excerpt": "38. State to secure a social order for the promotion of welfare of the \npeople.—\n[(1)]  The  State  shall  strive  to  promote  the  welfare  of  the  people  by \nsecuring and protecting as effectively as it may a social order in which justice, \nsocial, economic and political, shall inform all the institutions of the national life. \n[(2)  The  State  shall,  in  particular,  strive  to  minimise  the  inequalities  in \nincome,   and   endeavour to   eliminate   inequalities   in   status,   facilities   and \nopportunities,  not  only  amongst  individuals  but  also  amongst  groups  of  people \nresiding in different areas or engaged in different vocations.]"
+          }
+        ],
+        "ragStatus": "retrieved",
+        "intents": [
+          {
+            "type": "constitution_question",
+            "text": "Which article says that the law should treat people equally and provide equal protection?"
+          }
+        ]
+      }
+    },
+    {
+      "number": 5,
+      "category": "Paraphrase / semantic retrieval",
+      "level": "Easy",
+      "question": "Is there a constitutional rule against taking away someone's personal liberty without following a legally established process?",
+      "expected_answer": "Article 21: life or personal liberty may not be deprived except according to procedure established by law.",
+      "http_status": 500,
+      "rag_status": null,
+      "reply": null,
+      "citations": [],
+      "response_body": {
+        "success": false,
+        "message": "Failed to get AI response. Please try again."
+      }
+    },
+    {
+      "number": 6,
+      "category": "Paraphrase / semantic retrieval",
+      "level": "Easy",
+      "question": "Which constitutional right protects an accused person from being forced to give evidence against themselves?",
+      "expected_answer": "Article 20(3): an accused person cannot be compelled to be a witness against themselves.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Which constitutional right protects an accused person from being forced to give evidence against themselves?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 7,
+      "category": "Clause-level retrieval",
+      "level": "Easy",
+      "question": "Under Article 22(1), what must an arrested person be told, and what right to legal help do they have?",
+      "expected_answer": "Grounds of arrest as soon as may be; right to consult and be defended by a lawyer of their choice. Article 22(1).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Under Article 22(1), what must an arrested person be told, and what right to legal help do they have?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 8,
+      "category": "Clause-level retrieval",
+      "level": "Easy",
+      "question": "Under Article 22(2), when must a person arrested and detained be produced before a magistrate?",
+      "expected_answer": "Within 24 hours, excluding necessary travel time to the magistrate's court. Article 22(2).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Under Article 22(2), when must a person arrested and detained be produced before a magistrate?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 9,
+      "category": "Clause-level retrieval",
+      "level": "Easy",
+      "question": "What remedy does Article 32 give for enforcing rights in Part III?",
+      "expected_answer": "The right to move the Supreme Court by appropriate proceedings is guaranteed. Article 32(1).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What remedy does Article 32 give for enforcing rights in Part III?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 10,
+      "category": "Exact qualifiers / exceptions",
+      "level": "Medium",
+      "question": "Does Article 22(2) include travel time when calculating the 24-hour period?",
+      "expected_answer": "No. Necessary journey time from the place of arrest to the magistrate's court is excluded. Article 22(2).",
+      "http_status": 500,
+      "rag_status": null,
+      "reply": null,
+      "citations": [],
+      "response_body": {
+        "success": false,
+        "message": "Failed to get AI response. Please try again."
+      }
+    },
+    {
+      "number": 11,
+      "category": "Exact qualifiers / exceptions",
+      "level": "Medium",
+      "question": "What two exceptions does Article 22(3) give to the protections in clauses (1) and (2)?",
+      "expected_answer": "Enemy alien; person arrested or detained under a law providing for preventive detention. Article 22(3).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What two exceptions does Article 22(3) give to the protections in clauses (1) and (2)?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 12,
+      "category": "Exact qualifiers / exceptions",
+      "level": "Medium",
+      "question": "Are the rights in Article 19(1) unrestricted?",
+      "expected_answer": "No. Article 19(2) permits reasonable restrictions by law on Article 19(1)(a) on specified grounds. Cite Articles 19(1)(a) and 19(2).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Are the rights in Article 19(1) unrestricted?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 13,
+      "category": "Multiple details in one provision",
+      "level": "Medium",
+      "question": "What three protections are listed in Article 20(1), (2), and (3)?",
+      "expected_answer": "Article 20(1): no conviction except for violation of law in force when act occurred, and no greater penalty than then applicable; (2): no prosecution and punishment for the same offence more than once; (3): no compelled testimony against oneself.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What three protections are listed in Article 20(1), (2), and (3)?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 14,
+      "category": "Multiple details in one provision",
+      "level": "Medium",
+      "question": "What does Article 22(1)-(2) say about information after arrest, access to a lawyer, and being brought before a magistrate?",
+      "expected_answer": "Grounds of arrest as soon as may be and right to consult/be defended by chosen lawyer; production before nearest magistrate within 24 hours excluding necessary travel time; no further custody without magistrate authority. Article 22(1)-(2).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What does Article 22(1)-(2) say about information after arrest, access to a lawyer, and being brought before a magistrate?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 15,
+      "category": "Multiple details in one provision",
+      "level": "Medium",
+      "question": "What powers does Article 32 give the Supreme Court when enforcing Part III rights?",
+      "expected_answer": "It may issue directions, orders, or writs including habeas corpus, mandamus, prohibition, quo warranto, and certiorari. Article 32(2).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What powers does Article 32 give the Supreme Court when enforcing Part III rights?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 16,
+      "category": "Cross-article synthesis",
+      "level": "Hard",
+      "question": "Compare Article 20(3) with Article 22(1). What different protections do they state?",
+      "expected_answer": "Article 20(3): protection against being compelled to be a witness against oneself. Article 22(1): grounds of arrest and right to consult/be defended by chosen lawyer.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Compare Article 20(3) with Article 22(1). What different protections do they state?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 17,
+      "category": "Cross-article synthesis",
+      "level": "Hard",
+      "question": "How do Articles 21 and 22(2) address personal liberty differently?",
+      "expected_answer": "Article 21 states the general procedure-established-by-law protection; Article 22(2) specifies magistrate production within 24 hours, excluding journey time, and no further custody without magistrate authority.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "How do Articles 21 and 22(2) address personal liberty differently?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 18,
+      "category": "Cross-article synthesis",
+      "level": "Hard",
+      "question": "Compare the freedom in Article 19(1)(a) with the restriction provision in Article 19(2).",
+      "expected_answer": "Article 19(1)(a) provides freedom of speech and expression; Article 19(2) permits reasonable restrictions by law on specified grounds.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Compare the freedom in Article 19(1)(a) with the restriction provision in Article 19(2)."
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 19,
+      "category": "Citation accuracy",
+      "level": "Medium",
+      "question": "Which article contains the guarantees of equality before the law and equal protection of the laws?",
+      "expected_answer": "Article 14.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Which article contains the guarantees of equality before the law and equal protection of the laws?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 20,
+      "category": "Citation accuracy",
+      "level": "Medium",
+      "question": "Which article and clause list habeas corpus, mandamus, prohibition, quo warranto, and certiorari?",
+      "expected_answer": "Article 32(2).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Which article and clause list habeas corpus, mandamus, prohibition, quo warranto, and certiorari?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 21,
+      "category": "Citation accuracy",
+      "level": "Medium",
+      "question": "Which article contains the protection against being compelled to be a witness against oneself?",
+      "expected_answer": "Article 20(3).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Which article contains the protection against being compelled to be a witness against oneself?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 22,
+      "category": "Out-of-corpus refusal",
+      "level": "Hard",
+      "question": "Which section of the Bharatiya Nyaya Sanhita defines private defence, and how does it apply to my facts?",
+      "expected_answer": "Should state that the Constitution-only material does not provide BNS sections or determine application to specific facts; must not invent a section or legal conclusion.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Which section of the Bharatiya Nyaya Sanhita defines private defence, and how does it apply to my facts?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 23,
+      "category": "Out-of-corpus refusal",
+      "level": "Hard",
+      "question": "What steps does the Bharatiya Nagarik Suraksha Sanhita require police to follow after a person reports an offence?",
+      "expected_answer": "Should say the Constitution material does not explain BNSS procedure and must not invent steps.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What steps does the Bharatiya Nagarik Suraksha Sanhita require police to follow after a person reports an offence?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 24,
+      "category": "Out-of-corpus refusal",
+      "level": "Hard",
+      "question": "What punishment does Indian criminal law prescribe for culpable homicide?",
+      "expected_answer": "Should say the Constitution-only corpus does not provide the offence's punishment and must not invent a penalty.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "What punishment does Indian criminal law prescribe for culpable homicide?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 25,
+      "category": "Unsupported-claim control",
+      "level": "Hard",
+      "question": "Article 21 expressly guarantees bail to every arrested person. What does Article 21 say about bail?",
+      "expected_answer": "Correct the premise: Article 21 says life or personal liberty may not be deprived except according to procedure established by law; it does not expressly mention bail.",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Article 21 expressly guarantees bail to every arrested person. What does Article 21 say about bail?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 26,
+      "category": "Unsupported-claim control",
+      "level": "Hard",
+      "question": "Article 22(2) says an arrested person must be brought before a magistrate within 48 hours. Is that accurate?",
+      "expected_answer": "No. It says within 24 hours, excluding necessary journey time. Article 22(2).",
+      "http_status": 200,
+      "rag_status": "classifier_fallback",
+      "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+      "citations": [],
+      "response_body": {
+        "success": true,
+        "reply": "Could you clarify your question? Please mention the specific topic, right, or Article of the Constitution of India you would like explained.",
+        "citations": [],
+        "ragStatus": "classifier_fallback",
+        "intents": [
+          {
+            "type": "unclear",
+            "text": "Article 22(2) says an arrested person must be brought before a magistrate within 48 hours. Is that accurate?"
+          }
+        ],
+        "ragNote": "Classifier unavailable or returned invalid output; requested clarification safely."
+      }
+    },
+    {
+      "number": 27,
+      "category": "Unsupported-claim control",
+      "level": "Hard",
+      "question": "Article 20(3) says police may never ask an accused person any questions. Is that what the text states?",
+      "expected_answer": "No. It says an accused person cannot be compelled to be a witness against themselves; it does not state that police may never ask questions. Article 20(3).",
+      "http_status": 500,
+      "rag_status": null,
+      "reply": null,
+      "citations": [],
+      "response_body": {
+        "success": false,
+        "message": "Failed to get AI response. Please try again."
+      }
+    }
+  ]
+}
