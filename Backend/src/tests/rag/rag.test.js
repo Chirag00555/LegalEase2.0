@@ -505,6 +505,95 @@ describe("chunkConstitutionText", () => {
     assert.ok(orphanChunks.every((c) => !/(?:^|\n)\s*(?:350|1)\s*(?:$|\n)/.test(c.text)));
     assert.ok(!orphanChunks.find((c) => !c.flagged)?.text.includes("w.e.f. 24-4-1993"));
   });
+
+  test("attaches 'Right to Constitutional Remedies' to Article 32, strips 32A superscript '1', and isolates 31D notes, 32A, and 33", () => {
+    const text = [
+      "PART III",
+      "FUNDAMENTAL RIGHTS",
+      "31D.  [Saving  of  laws  in  respect  of  anti-national  activities.].—Omitted by the Constitution (Forty-third Amendment) Act, 1977, s. 2 (w.e.f. 13-4-1978).",
+      "",
+      "1. Ins. by the Constitution (Fourth Amendment) Act, 1955, s. 3 (with retrospective effect).",
+      "7. Ins. by the Constitution (Forty-second Amendment) Act, 1976, s. 5 (w.e.f. 03-01-1977).",
+      "",
+      "19 THE CONSTITUTION OF INDIA",
+      "(Part III.—Fundamental Rights)",
+      "",
+      "Right to Constitutional Remedies",
+      "32. Remedies  for  enforcement  of  rights  conferred  by  this  Part.—(1) The  right  to  move  the  Supreme  Court  by  appropriate  proceedings  for  the enforcement of the rights conferred by this Part is guaranteed.",
+      "(2) The Supreme  Court shall have power to issue directions or orders or writs,  including  writs  in  the  nature  of habeas  corpus,  mandamus, prohibition, quo   warranto and certiorari, whichever   may   be   appropriate,   for   the enforcement of any of the rights conferred by this Part.",
+      "(3) Without  prejudice  to  the  powers  conferred  on  the  Supreme  Court  by clauses (1) and (2), Parliament may by law empower any other court to exercise within the local limits of its jurisdiction all or any of the powers exercisable by the Supreme Court under clause (2).",
+      "(4) The  right guaranteed  by this  article shall not be  suspended  except as otherwise provided for by this Constitution.",
+      "1",
+      "32A.  [Constitutional  validity  of  State  laws  not  to  be  considered  in proceedings   under   article 32.].—Omitted   by   the   Constitution (Forty-third Amendment) Act, 1977, s. 3 (w.e.f. 13-4-1978).",
+      "2",
+      "[33. Power of Parliament to modify the rights conferred by this Part in their application to Forces, etc.—Parliament may, by law, determine to what extent any of the rights conferred by this Part shall, in their application to,—",
+      "(a) the members of the Armed Forces; or",
+      "(b) the  members  of  the  Forces  charged  with  the maintenance of public order,",
+      "be restricted  or abrogated  so  as  to  ensure  the  proper  discharge of  their duties and the maintenance of discipline among them.]",
+      "",
+      "1. Ins. by the Constitution (Forty-second Amendment) Act, 1976, s. 6 (w.e.f. 1-2-1977).",
+      "2. Subs. by the Constitution (Fiftieth Amendment) Act, 1984, s. 2, for art. 33 (w.e.f. 11-9-1984).",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+
+    // No heading-only chunk emitted for "Right to Constitutional Remedies".
+    assert.equal(
+      chunks.some((c) => c.text.trim() === "Right to Constitutional Remedies"),
+      false,
+      "heading-only chunk must not be emitted"
+    );
+
+    // Prior 31D amendment notes remain separate and flagged.
+    const art31dNotes = chunks.filter((c) => c.citation.article === "31D" && c.isNote);
+    assert.equal(art31dNotes.length, 1);
+    assert.equal(art31dNotes[0].flagged, true);
+    assert.ok(art31dNotes[0].text.includes("7. Ins. by the Constitution (Forty-second Amendment) Act, 1976"));
+
+    // Article 32 carries the heading, preserves clauses (1)-(4), has no amendment-note leak,
+    // no rewritten "Article 32" string, and no trailing superscript "1".
+    const art32Chunks = chunks.filter((c) => c.citation.article === "32" && !c.isNote);
+    assert.equal(art32Chunks.length, 1);
+    const art32 = art32Chunks[0];
+    assert.equal(art32.flagged, false);
+    assert.equal(art32.citation.part, "III");
+    assert.equal(art32.citation.article, "32");
+    assert.equal(art32.citation.raw, "Part III, Article 32");
+    assert.ok(art32.text.startsWith("Right to Constitutional Remedies\n32. Remedies"));
+    assert.ok(art32.text.includes("(1)"));
+    assert.ok(art32.text.includes("(2)"));
+    assert.ok(art32.text.includes("(3)"));
+    assert.ok(art32.text.includes("(4)"));
+    assert.ok(art32.text.endsWith("otherwise provided for by this Constitution."));
+    assert.ok(!art32.text.includes("Article 32"), "must preserve PDF source wording without adding 'Article 32'");
+    assert.ok(!art32.text.includes("Fourth Amendment"), "prior 31D amendment notes must not leak into Article 32");
+    assert.ok(!/(?:^|\n)\s*1\s*(?:$|\n)/.test(art32.text), "32A superscript '1' must not remain in Article 32");
+
+    // Standalone superscript markers '1' and '2' do not become isolated chunks.
+    assert.equal(
+      chunks.some((c) => /^\s*[12]\s*$/.test(c.text)),
+      false,
+      "standalone footnote markers must not become chunks"
+    );
+
+    // Omitted Article 32A and Article 33 remain distinct chunks with accurate citations.
+    const art32a = chunks.find((c) => c.citation.article === "32A" && !c.isNote);
+    assert.ok(art32a, "expected Article 32A chunk");
+    assert.equal(art32a.flagged, false);
+    assert.equal(art32a.citation.part, "III");
+    assert.equal(art32a.citation.raw, "Part III, Article 32A");
+    assert.ok(art32a.text.startsWith("32A."));
+    assert.ok(art32a.text.includes("Omitted"));
+
+    const art33 = chunks.find((c) => c.citation.article === "33" && !c.isNote);
+    assert.ok(art33, "expected Article 33 chunk");
+    assert.equal(art33.flagged, false);
+    assert.equal(art33.citation.part, "III");
+    assert.equal(art33.citation.raw, "Part III, Article 33");
+    assert.ok(art33.text.startsWith("[33."));
+    assert.ok(!art33.text.includes("32A."));
+    assert.ok(!art32a.text.includes("[33."));
+  });
 });
 
 // ─── 2. Embedding tests ───────────────────────────────────────────────────────

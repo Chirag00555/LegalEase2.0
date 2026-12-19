@@ -81,7 +81,92 @@ const ASTERISK_FOOTNOTE_RE =
 // ── boundary & noise detection ────────────────────────────────────────────────
 const SENTENCE_END_RE = /[.?!]["”'\])]*\s*$/;
 const SECONDARY_BOUNDARY_RE = /[;:]["”'\])]*\s*$/;
+const CHAPTER_HEADING_RE = /^\s*CHAPTER\s+[IVXLCDM]+\b/i;
+const ALL_CAPS_HEADING_RE = /^[A-Z][A-Z\s,.'’&-]{2,88}$/;
+const SMALL_HEADING_WORDS = new Set([
+  "a", "an", "and", "as", "at", "between", "by", "certain", "for", "from",
+  "in", "into", "its", "of", "on", "or", "other", "relating", "respect",
+  "such", "the", "to", "under", "with",
+]);
 const NOISE_RE = /[░□▯]{3,}|\?{5,}|[\u{FFFD}]{3,}|(?:à¤|à¥){3,}/u;
+
+function isSectionOrChapterHeading(line) {
+  const t = line.trim();
+  if (!t || t.length > 90) return false;
+  if (CHAPTER_HEADING_RE.test(t) || PART_RE.test(t)) return true;
+  if (!/^[A-Z]/.test(t)) return false;
+  if (/[0-9[\]()""“”'']/.test(t)) return false;
+  if (/[.;:?!,\])—–*]$/.test(t)) return false;
+  if (ALL_CAPS_HEADING_RE.test(t)) return true;
+
+  const words = t.split(/\s+/);
+  if (words.length > 10) return false;
+  return words.every((word, idx) => {
+    const clean = word.replace(/^[-'’]+|[-'’,&]+$/g, "");
+    if (!clean) return true;
+    if (/^[A-Z]/.test(clean)) return true;
+    return idx > 0 && SMALL_HEADING_WORDS.has(clean.toLowerCase());
+  });
+}
+
+/**
+ * Separate trailing Constitution Chapter/topic subheadings (e.g.
+ * `Right to Constitutional Remedies` or `CHAPTER V.—THE HIGH COURTS IN THE STATES`)
+ * from the tail of `buffer` so they attach to the upcoming Article instead of
+ * emitting a heading-only chunk or polluting the previous Article.
+ */
+function splitTrailingHeadingEntries(buffer) {
+  let firstHeadingIdx = -1;
+  let seenNonBlank = false;
+
+  for (let idx = buffer.length - 1; idx >= 0; idx--) {
+    const text = buffer[idx].text;
+    if (text.trim() === "") continue;
+    if (!isSectionOrChapterHeading(text)) break;
+    firstHeadingIdx = idx;
+    seenNonBlank = true;
+  }
+
+  if (!seenNonBlank || firstHeadingIdx === -1) {
+    return { prefix: buffer, carried: [] };
+  }
+
+  // Only carry headings forward when preceded by start-of-buffer or a completed
+  // sentence/bracket/asterisk boundary so wrapped lowercase/clause prose never shifts.
+  let prevNonBlankIdx = -1;
+  for (let idx = firstHeadingIdx - 1; idx >= 0; idx--) {
+    if (buffer[idx].text.trim() !== "") {
+      prevNonBlankIdx = idx;
+      break;
+    }
+  }
+  if (prevNonBlankIdx !== -1) {
+    const prevTrimmed = buffer[prevNonBlankIdx].text.trimEnd();
+    const prevEndsCleanly =
+      buffer[prevNonBlankIdx].endsSentence || /[.\]*)]\s*$/.test(prevTrimmed);
+    if (!prevEndsCleanly) {
+      return { prefix: buffer, carried: [] };
+    }
+  }
+
+  const rawCarried = buffer.slice(firstHeadingIdx);
+  const firstCarriedNonBlank = rawCarried.findIndex((e) => e.text.trim() !== "");
+  const carried =
+    firstCarriedNonBlank === -1
+      ? []
+      : rawCarried.slice(firstCarriedNonBlank).map((e) => ({
+          ...e,
+          openedClause: null,
+          clauseBeforeLine: null,
+        }));
+
+  const carriedLen = carried.reduce((sum, e) => sum + e.text.length + 1, 0);
+  if (carried.length === 0 || carriedLen >= HARD_MAX_CHARS / 2) {
+    return { prefix: buffer, carried: [] };
+  }
+
+  return { prefix: buffer.slice(0, firstHeadingIdx), carried };
+}
 
 function findNextNonEmptyIndex(lines, startIdx) {
   for (let j = startIdx; j < lines.length; j++) {
@@ -159,8 +244,19 @@ export function cleanPdfLines(lines) {
     // Preserve split ordinal tokens such as "10\nth".
     if (/^(?:st|nd|rd|th)\b/i.test(nextNonEmpty)) continue;
 
-    // Isolated superscript marker (1..30) preceding bracketed amendment text or `* * *`.
-    if (num <= 30 && (/^\[/.test(nextNonEmpty) || /^\*\s*\*/.test(nextNonEmpty))) {
+    const prevIdx = findPrevNonEmptyIndex(lines, i - 1);
+    const prevNonEmpty = prevIdx !== -1 ? lines[prevIdx].trim() : "";
+
+    // Isolated superscript marker (1..30) preceding bracketed amendment text, `* * *`,
+    // or a headed numbered provision (`32A. [...]`, `31D. [...]`, etc.).
+    const precedesSuperscriptTarget =
+      /^\[/.test(nextNonEmpty) ||
+      /^\*\s*\*/.test(nextNonEmpty) ||
+      (nextIdx !== -1 &&
+        (prevNonEmpty === "" || /[.\])]$/.test(prevNonEmpty)) &&
+        matchNumberedArticleHeading(lines, nextIdx) !== null);
+
+    if (num <= 30 && precedesSuperscriptTarget) {
       removed[i] = true;
       continue;
     }
@@ -170,8 +266,6 @@ export function cleanPdfLines(lines) {
     const nextBlankOrRemoved =
       i === lines.length - 1 || lines[i + 1].trim() === "" || removed[i + 1];
 
-    const prevIdx = findPrevNonEmptyIndex(lines, i - 1);
-    const prevNonEmpty = prevIdx !== -1 ? lines[prevIdx].trim() : "";
     const prevLooksLikeFootnoteEnd =
       /(?:w\.e\.f\.|ibid\.|Amendment\)|Act,\s*\d{4})[^.\n]*[.)]\s*$/i.test(prevNonEmpty) ||
       ORPHAN_FOOTNOTE_TAIL_RE.test(prevNonEmpty);
@@ -572,8 +666,8 @@ export function chunkConstitutionText(fullText) {
     const heading = detectHeading(lines, i, state);
 
     if (heading) {
-      // Keep an immediately preceding Part heading attached as context for its
-      // first Article instead of emitting a separate heading-only chunk.
+      // Keep leading Part headings or immediately preceding Chapter/topic subheadings
+      // attached as context for the upcoming Article rather than emitting heading-only chunks.
       const keepPartHeadingWithFirstArticle =
         heading.type === "article" &&
         state.currentPart !== null &&
@@ -584,7 +678,27 @@ export function chunkConstitutionText(fullText) {
         buffer.length > 0 &&
         bufferLen < HARD_MAX_CHARS / 2;
 
-      if (!keepPartHeadingWithFirstArticle) {
+      if (keepPartHeadingWithFirstArticle) {
+        // Carry buffer forward as-is to the first Article of this Part.
+      } else if (
+        heading.type === "article" &&
+        state.currentArticle !== null &&
+        state.currentSchedule === null &&
+        !state.inContents &&
+        !state.inAppendix &&
+        buffer.length > 0
+      ) {
+        const { prefix, carried } = splitTrailingHeadingEntries(buffer);
+        buffer = [];
+        bufferLen = 0;
+        if (prefix.length > 0) {
+          emitProvisionEntries(prefix);
+        }
+        if (carried.length > 0) {
+          buffer = carried;
+          recomputeBufferLen();
+        }
+      } else {
         flushAll();
       }
 
