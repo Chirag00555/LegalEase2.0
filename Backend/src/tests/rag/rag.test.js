@@ -17,7 +17,12 @@ const __dir = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = resolve(__dir, "fixtures/constitution_excerpt.txt");
 
 // ─── 1. Chunking tests ────────────────────────────────────────────────────────
-import { chunkConstitutionText } from "../../services/rag/chunk.service.js";
+import {
+  chunkConstitutionText,
+  TARGET_MAX_CHARS,
+  HARD_MAX_CHARS,
+  AMENDMENT_NOTE_FLAG_REASON,
+} from "../../services/rag/chunk.service.js";
 
 describe("chunkConstitutionText", () => {
 
@@ -139,13 +144,20 @@ describe("chunkConstitutionText", () => {
       `footnote numbers 1/2/3 must not create Article citations; saw: ${JSON.stringify(chunks.map((c) => c.citation))}`
     );
 
-    const art21a = chunks.find((c) => c.citation.article === "21A");
+    const art21a = chunks.find((c) => c.citation.article === "21A" && !c.isNote);
     assert.ok(art21a, "expected Article 21A chunk");
     assert.equal(art21a.citation.part, "III");
     assert.equal(art21a.citation.raw, "Part III, Article 21A");
-    assert.ok(art21a.text.includes("2.  Ins. by the Constitution (Eighty-sixth Amendment) Act, 2002"));
-    assert.ok(art21a.text.includes("3. Omitted by the Constitution (Forty-fourth Amendment) Act, 1978"));
-    assert.ok(art21a.text.includes("1. Subs. by the Constitution (First Amendment) Act, 1951"));
+    assert.ok(!art21a.text.includes("2.  Ins. by the Constitution (Eighty-sixth Amendment) Act, 2002"));
+
+    const art21aNotes = chunks.filter((c) => c.citation.article === "21A" && c.isNote);
+    assert.ok(art21aNotes.length >= 1, "expected separate amendment note chunk(s) for Article 21A");
+    assert.ok(art21aNotes.every((n) => n.flagged === true && n.flagReason === AMENDMENT_NOTE_FLAG_REASON));
+    assert.match(art21aNotes[0].citation.raw, /\(Amendment Note\)$/);
+    const allArt21aNotesText = art21aNotes.map((n) => n.text).join("\n");
+    assert.ok(allArt21aNotesText.includes("2.  Ins. by the Constitution (Eighty-sixth Amendment) Act, 2002"));
+    assert.ok(allArt21aNotesText.includes("3. Omitted by the Constitution (Forty-fourth Amendment) Act, 1978"));
+    assert.ok(allArt21aNotesText.includes("1. Subs. by the Constitution (First Amendment) Act, 1951"));
 
     const art300a = chunks.find((c) => c.citation.article === "300A");
     assert.ok(art300a, "expected alphanumeric Article 300A chunk");
@@ -170,16 +182,20 @@ describe("chunkConstitutionText", () => {
     ].join("\n");
 
     const chunks = chunkConstitutionText(text);
-    const art1 = chunks.find((c) => c.citation.article === "1");
-    const art2 = chunks.find((c) => c.citation.article === "2");
-    const art3 = chunks.find((c) => c.citation.article === "3");
+    const art1 = chunks.find((c) => c.citation.article === "1" && !c.isNote);
+    const art2 = chunks.find((c) => c.citation.article === "2" && !c.isNote);
+    const art3 = chunks.find((c) => c.citation.article === "3" && !c.isNote);
+    const art2Notes = chunks.filter((c) => c.citation.article === "2" && c.isNote);
 
     assert.equal(art1?.citation.raw, "Part I, Article 1");
     assert.equal(art2?.citation.raw, "Part I, Article 2");
-    assert.ok(art2?.text.includes("1. Subs. by the Constitution"));
-    assert.ok(art2?.text.includes("2. Ins. by the Constitution"));
+    assert.ok(!art2?.text.includes("1. Subs. by the Constitution"), "footnote must stay separate from Article 2 provision text");
+    assert.equal(art2Notes.length, 1);
+    assert.equal(art2Notes[0].flagged, true);
+    assert.ok(art2Notes[0].text.includes("1. Subs. by the Constitution"));
+    assert.ok(art2Notes[0].text.includes("2. Ins. by the Constitution"));
     assert.equal(art3?.citation.raw, "Part I, Article 3");
-    assert.equal(chunks.filter((c) => c.citation.article === "2").length, 1);
+    assert.equal(chunks.filter((c) => c.citation.article === "2" && !c.isNote).length, 1);
   });
 
   test("isolates Sixth Schedule sub-parts, Table of Contents, and Appendices from Constitution citations", () => {
@@ -270,6 +286,224 @@ describe("chunkConstitutionText", () => {
     assert.equal(seventh.citation.article, null, "Union List item '1. Defence...' must not be mislabeled as Article 1");
     assert.equal(seventh.citation.part, null);
     assert.equal(seventh.citation.raw, "SEVENTH Schedule");
+  });
+
+  test("attaches leading Part/Chapter headings to first Article instead of emitting heading-only chunks and preserves verbatim source text", () => {
+    const text = [
+      "PART I",
+      "THE UNION AND ITS TERRITORY",
+      "1. Name and territory of the Union.—(1) India, that is Bharat, shall be a Union of States.",
+      "PART V",
+      "THE UNION",
+      "CHAPTER I.—THE EXECUTIVE",
+      "The President and Vice-President",
+      "52. The President of India.—There shall be a President of India.",
+      "53. Executive power of the Union.—(1) The executive power of the Union shall be vested in the President.",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+
+    assert.equal(
+      chunks.filter((c) => c.citation.part && !c.citation.article).length,
+      0,
+      "no Part-heading-only chunk should be emitted before a Part's first Article"
+    );
+
+    const art1 = chunks.find((c) => c.citation.article === "1");
+    assert.ok(art1, "expected Article 1 chunk");
+    assert.equal(art1.citation.raw, "Part I, Article 1");
+    assert.ok(art1.text.includes("PART I\nTHE UNION AND ITS TERRITORY"));
+    assert.ok(art1.text.includes("1. Name and territory of the Union."));
+    assert.ok(!art1.text.includes("Article 1"), "source text must not be rewritten to insert 'Article 1'");
+
+    const art52 = chunks.find((c) => c.citation.article === "52");
+    assert.ok(art52, "expected Article 52 chunk");
+    assert.equal(art52.citation.raw, "Part V, Article 52");
+    assert.equal(art52.flagged, false);
+    assert.ok(art52.text.includes("PART V\nTHE UNION\nCHAPTER I.—THE EXECUTIVE"));
+    assert.ok(art52.text.includes("52. The President of India."));
+  });
+
+  test("prevents Part or Schedule headings from leaking across boundaries", () => {
+    const text = [
+      "PART VII",
+      "[The States in Part B of the First Schedule].—Omitted by the Constitution (Seventh Amendment) Act, 1956, s. 29 and Sch.",
+      "PART VIII",
+      "THE UNION TERRITORIES",
+      "239. Administration of Union territories.—Save as otherwise provided by Parliament by law, every Union territory shall be administered by the President.",
+      "FIRST SCHEDULE",
+      "[Articles 1 and 4]",
+      "I. THE STATES",
+      "PART II",
+      "CITIZENSHIP",
+      "5. Citizenship at the commencement of the Constitution.—At the commencement of this Constitution, every person who has his domicile in the territory of India shall be a citizen of India.",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    const part8 = chunks.find((c) => c.citation.article === "239");
+    assert.ok(part8);
+    assert.equal(part8.citation.part, "VIII");
+    assert.ok(!/\bPART VII\b/.test(part8.text), "PART VII must not leak into PART VIII");
+
+    const art5 = chunks.find((c) => c.citation.article === "5");
+    assert.ok(art5);
+    assert.equal(art5.citation.schedule, null);
+    assert.equal(art5.citation.part, "II");
+    assert.ok(!/FIRST SCHEDULE/.test(art5.text), "FIRST SCHEDULE must not leak into PART II");
+  });
+
+  test("keeps Article 116 'Consolidated Fund of India to meet such expenditure' intact and respects bounded chunk limits", () => {
+    const text = [
+      "PART V",
+      "THE UNION",
+      "116. Votes on account, votes of credit and exceptional ",
+      "grants.—(1)  Notwithstanding  anything  in  the  foregoing  provisions  of  this ",
+      "Chapter, the House of the People shall have power— ",
+      "(a) to   make   any   grant   in   advance   in   respect   of   the   estimated ",
+      "expenditure for a part of any financial year pending the completion of ",
+      "the  procedure  prescribed  in  article  113  for  the  voting  of  such  grant  and ",
+      "the passing of the law in accordance with the provisions of article 114 in ",
+      "relation to that expenditure; ",
+      "(b) to  make  a  grant  for  meeting  an  unexpected  demand  upon  the ",
+      "resources  of  India  when  on  account  of  the  magnitude  or  the  indefinite ",
+      "character  of  the  service  the  demand  cannot  be  stated  with  the  details ",
+      "ordinarily given in an annual financial statement; ",
+      "(c) to  make  an  exceptional  grant  which  forms  no  part  of  the  current ",
+      "service of any financial year, ",
+      "and Parliament shall have power to authorise by law the withdrawal of moneys from ",
+      "the Consolidated Fund of India for the purposes for which the said grants are made. ",
+      "(2) The provisions of articles 113 and 114 shall have effect in relation to ",
+      "the making of any grant under clause (1) and to any law to be made under that ",
+      "clause as they have effect in relation to the making of a grant with regard to any ",
+      "expenditure mentioned in the annual financial statement and the law to be made ",
+      "for  the  authorisation  of  appropriation  of  moneys  out  of  the  Consolidated  Fund ",
+      "of India to meet such expenditure. ",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    const art116Chunks = chunks.filter((c) => c.citation.article === "116");
+    assert.equal(art116Chunks.length, 1, "Article 116 (~1550 chars) should remain intact within TARGET/HARD bounds");
+    assert.ok(art116Chunks[0].text.length > TARGET_MAX_CHARS);
+    assert.ok(art116Chunks[0].text.length <= HARD_MAX_CHARS);
+    assert.match(
+      art116Chunks[0].text,
+      /Consolidated\s+Fund\s+of\s+India\s+to\s+meet\s+such\s+expenditure\./,
+      "Consolidated Fund of India phrase must not be split"
+    );
+    assert.equal(art116Chunks[0].citation.clause, null, "multi-clause Article 116 chunk must not misattribute cl. (2)");
+    assert.equal(art116Chunks[0].citation.raw, "Part V, Article 116");
+  });
+
+  test("splits oversized multi-clause Articles safely and assigns clause citation only to single-clause chunks", () => {
+    const fillerSentence = " Parliament may by law make provision with respect to the procedure and conditions for exercising powers conferred by this clause in a fair and timely manner.";
+    const longClause1 = `(1) ${fillerSentence.repeat(9).trim()}`;
+    const longClause2 = `(2) ${fillerSentence.repeat(9).trim()}`;
+    const longClause3 = `(3) ${fillerSentence.repeat(3).trim()}`;
+    const text = [
+      "PART XI",
+      "256. Obligation of States and the Union.—The executive power of every State shall be so exercised as to ensure compliance with laws made by Parliament.",
+      longClause1,
+      longClause2,
+      longClause3,
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    const art256 = chunks.filter((c) => c.citation.article === "256" && !c.isNote);
+    assert.ok(art256.length >= 2, "oversized Article should split into multiple bounded chunks");
+    for (const ch of art256) {
+      assert.ok(ch.text.length <= HARD_MAX_CHARS, `chunk length ${ch.text.length} exceeded HARD_MAX_CHARS ${HARD_MAX_CHARS}`);
+    }
+    const cl2Chunk = art256.find((c) => c.text.includes("(2)") && !c.text.includes("(1)") && !c.text.includes("(3)"));
+    assert.ok(cl2Chunk, "expected standalone chunk for clause (2)");
+    assert.equal(cl2Chunk.citation.clause, "2");
+    assert.equal(cl2Chunk.citation.raw, "Part XI, Article 256, cl. (2)");
+  });
+
+  test("recognizes double-letter and PDF-spaced Part IXB Articles such as 243ZH and 243ZI", () => {
+    const text = [
+      "[PART IXB",
+      "THE CO-OPERATIVE SOCIETIES",
+      "243ZH. Definitions.—In this Part, unless the context otherwise requires, board means the board of directors of a co-operative society.",
+      "2 4 3 Z I . Incorporation of co-operative societies.—Subject to the provisions of this Part, the Legislature of a State may make provisions.",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    assert.equal(chunks.find((c) => c.citation.article === "243ZH")?.citation.part, "IXB");
+    assert.equal(chunks.find((c) => c.citation.article === "243ZI")?.citation.part, "IXB");
+  });
+
+  test("removes footer page-number/superscript artifacts and separates amendment notes while preserving surrounding Schedules", () => {
+    const text = [
+      "[ELEVENTH SCHEDULE",
+      "(Article 243G)",
+      "Powers, authority and responsibilities of Panchayats",
+      "28. Public distribution system.",
+      "29. Maintenance of community assets.]",
+      "",
+      "1. Eleventh Schedule added by the Constitution (Seventy-third Amendment) Act, 1992,",
+      "s. 4 (w.e.f. 24-4-1993).",
+      "",
+      "350 ",
+      " ",
+      " ",
+      "1",
+      "[TWELFTH SCHEDULE",
+      "(Article 243W)",
+      "Powers, authority and responsibilities of Municipalities, etc.",
+      "1. Urban planning including town planning.",
+      "2. Regulation of land-use and construction of buildings.",
+      "11 THE CONSTITUTION OF INDIA",
+      "(Part XII.—Schedules)",
+      "3. Planning for economic and social development.",
+      "1",
+      "[21A. Right to education.—The State shall provide free and compulsory education.]",
+    ].join("\n");
+
+    const chunks = chunkConstitutionText(text);
+    const searchable = chunks.filter((c) => !c.flagged);
+
+    assert.ok(
+      chunks.every((c) => !/(?:^|\n)\s*350\s*(?:$|\n)/.test(c.text)),
+      "standalone page number '350' must not appear in any chunk"
+    );
+    assert.ok(
+      chunks.every((c) => !/(?:^|\n)\s*1\s*(?:$|\n)/.test(c.text)),
+      "isolated superscript '1' must not appear in any chunk"
+    );
+    assert.ok(
+      chunks.every((c) => !c.text.includes("11 THE CONSTITUTION OF INDIA") && !c.text.includes("")),
+      "running header and PUA asterisk markers must be stripped"
+    );
+
+    const sch11 = searchable.find((c) => c.citation.schedule === "ELEVENTH");
+    assert.ok(sch11, "Eleventh Schedule legal text must remain searchable");
+    assert.ok(sch11.text.includes("29. Maintenance of community assets.]"));
+    assert.ok(!sch11.text.includes("w.e.f. 24-4-1993"), "amendment footnote must not pollute Eleventh Schedule provision");
+
+    const sch12 = searchable.find((c) => c.citation.schedule === "TWELFTH");
+    assert.ok(sch12, "Twelfth Schedule legal text must remain searchable");
+    assert.ok(sch12.text.includes("1. Urban planning including town planning."));
+    assert.ok(sch12.text.includes("3. Planning for economic and social development."));
+
+    const noteChunks = chunks.filter((c) => c.isNote);
+    assert.equal(noteChunks.length, 1);
+    assert.equal(noteChunks[0].flagged, true);
+    assert.equal(noteChunks[0].flagReason, AMENDMENT_NOTE_FLAG_REASON);
+    assert.equal(noteChunks[0].citation.raw, "ELEVENTH Schedule (Amendment Note)");
+    assert.ok(noteChunks[0].text.includes("s. 4 (w.e.f. 24-4-1993)."));
+
+    // Even an orphaned footer tail alone (`s. 4 (w.e.f. 24-4-1993).\n350\n\n1`) is cleanly stripped/isolated.
+    const orphanChunks = chunkConstitutionText([
+      "ELEVENTH SCHEDULE",
+      "29. Maintenance of community assets.",
+      "",
+      "s. 4 (w.e.f. 24-4-1993).",
+      "350",
+      "",
+      "1",
+    ].join("\n"));
+    assert.ok(orphanChunks.every((c) => !/(?:^|\n)\s*(?:350|1)\s*(?:$|\n)/.test(c.text)));
+    assert.ok(!orphanChunks.find((c) => !c.flagged)?.text.includes("w.e.f. 24-4-1993"));
   });
 });
 
@@ -460,6 +694,19 @@ describe("chatbot controller — context building logic", () => {
     assert.ok("schedule"   in citations[0]);
     assert.ok("sourceName" in citations[0]);
     assert.ok("excerpt"    in citations[0]);
+  });
+
+  test("chunk HARD_MAX_CHARS stays within chatbot MAX_CONTEXT_CHARS without silent omission", () => {
+    assert.ok(HARD_MAX_CHARS <= 3000, "HARD_MAX_CHARS must not exceed chatbot MAX_CONTEXT_CHARS (3000)");
+    const maxChunk = {
+      text: "Word ".repeat(Math.floor(HARD_MAX_CHARS / 5)).trim().slice(0, HARD_MAX_CHARS),
+      citation: { raw: "Part V, Article 116", part: "V", article: "116", clause: null, schedule: null },
+      sourceName: "Constitution of India (English)",
+    };
+    const { contextBlock, citations } = buildContext([maxChunk]);
+    assert.ok(contextBlock);
+    assert.equal(citations.length, 1);
+    assert.equal(citations[0].excerpt.length, maxChunk.text.length);
   });
 });
 
