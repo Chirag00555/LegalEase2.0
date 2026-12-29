@@ -1,33 +1,40 @@
 /**
  * Retrieval service — finds the most relevant approved RAG chunks for a query.
  *
- * Strategy: cosine similarity between query embedding and stored chunk embeddings.
- * Only chunks belonging to sources with approvalStatus "approved" and not flagged
- * are eligible.
+ * Strategy: MongoDB Atlas Vector Search (`$vectorSearch`) on index `rag_chunks_vector`
+ * over the `RagChunk` collection using 3,072-dimensional Gemini embeddings from
+ * `getEmbedding(query)`. Only chunks belonging to sources with `approvalStatus: "approved"`
+ * and `flagged: false` are eligible.
  *
  * Returns up to TOP_K chunks sorted by descending similarity score.
- * Returns an empty array if the similarity of every chunk is below MIN_SCORE.
+ * Returns an empty array if no approved sources exist or no chunk meets MIN_SCORE.
  */
 
 import { getEmbedding, getEmbeddingConfig } from "./embed.service.js";
 import RagChunk from "../../models/rag/RagChunk.model.js";
 import RagSource from "../../models/rag/RagSource.model.js";
 
-const TOP_K = parseInt(process.env.RAG_TOP_K ?? "5", 10);
-const MIN_SCORE = parseFloat(process.env.RAG_MIN_SCORE ?? "0.60");
+export const VECTOR_INDEX_NAME = process.env.RAG_VECTOR_INDEX || "rag_chunks_vector";
 
-// Lightweight in-memory cache keyed by both approved sources' state and
-// eligible chunks' metadata (_id / updatedAt / embedding metadata) so chunk
-// rebuilds or re-embeddings invalidate the cache even when RagSource stays unchanged.
-let cachedKey = null;
-let cachedChunks = [];
+const parsedTopK = parseInt(process.env.RAG_TOP_K ?? "5", 10);
+const TOP_K = Number.isFinite(parsedTopK) && parsedTopK > 0 ? parsedTopK : 5;
 
-export function clearRetrievalCache() {
-  cachedKey = null;
-  cachedChunks = [];
-}
+const parsedMinScore = parseFloat(process.env.RAG_MIN_SCORE ?? "0.60");
+const MIN_SCORE = Number.isFinite(parsedMinScore) ? parsedMinScore : 0.6;
 
-// ── cosine similarity ─────────────────────────────────────────────────────────
+const parsedCandidates = parseInt(
+  process.env.RAG_NUM_CANDIDATES ?? String(Math.max(TOP_K * 20, 100)),
+  10
+);
+const NUM_CANDIDATES =
+  Number.isFinite(parsedCandidates) && parsedCandidates >= TOP_K
+    ? parsedCandidates
+    : Math.max(TOP_K * 20, 100);
+
+// Kept for backward compatibility with callers/tests; retrieval queries Atlas live.
+export function clearRetrievalCache() {}
+
+// ── cosine similarity helper (retained for unit tests & offline utilities) ───
 
 function cosineSimilarity(a, b) {
   if (!Array.isArray(a) || !Array.isArray(b)) {
@@ -50,25 +57,25 @@ function cosineSimilarity(a, b) {
   return denom === 0 ? 0 : dot / denom;
 }
 
-function assertCompatibleChunkEmbedding(chunk, activeConfig, queryDim) {
-  if (chunk.embeddingProvider && chunk.embeddingProvider !== activeConfig.provider) {
+function assertCompatibleMetadata(record, activeConfig, queryDim, label = "chunk") {
+  if (record.embeddingProvider && record.embeddingProvider !== activeConfig.provider) {
     throw new Error(
-      `Embedding provider mismatch: chunk uses "${chunk.embeddingProvider}" but active provider is "${activeConfig.provider}". Re-embed chunks before querying.`
+      `Embedding provider mismatch: ${label} uses "${record.embeddingProvider}" but active provider is "${activeConfig.provider}". Re-embed chunks before querying.`
     );
   }
-  if (chunk.embeddingModel && chunk.embeddingModel !== activeConfig.model) {
+  if (record.embeddingModel && record.embeddingModel !== activeConfig.model) {
     throw new Error(
-      `Embedding model mismatch: chunk uses "${chunk.embeddingModel}" but active model is "${activeConfig.model}". Re-embed chunks before querying.`
+      `Embedding model mismatch: ${label} uses "${record.embeddingModel}" but active model is "${activeConfig.model}". Re-embed chunks before querying.`
     );
   }
-  if (chunk.embeddingDimension && chunk.embeddingDimension !== queryDim) {
+  if (record.embeddingDimension && record.embeddingDimension !== queryDim) {
     throw new Error(
-      `Embedding dimension mismatch: chunk metadata specifies ${chunk.embeddingDimension} dimensions, query has ${queryDim}. Re-embed chunks before querying.`
+      `Embedding dimension mismatch: ${label} metadata specifies ${record.embeddingDimension} dimensions, query has ${queryDim}. Re-embed chunks before querying.`
     );
   }
-  if (!Array.isArray(chunk.embedding) || chunk.embedding.length !== queryDim) {
+  if (Array.isArray(record.embedding) && record.embedding.length !== queryDim) {
     throw new Error(
-      `Embedding dimension mismatch: chunk vector has ${chunk.embedding?.length ?? 0} dimensions, query has ${queryDim}. Re-embed chunks before querying.`
+      `Embedding dimension mismatch: ${label} vector has ${record.embedding.length} dimensions, query has ${queryDim}. Re-embed chunks before querying.`
     );
   }
 }
@@ -76,21 +83,21 @@ function assertCompatibleChunkEmbedding(chunk, activeConfig, queryDim) {
 // ── public API ────────────────────────────────────────────────────────────────
 
 /**
- * Retrieve the most relevant approved passages for a natural-language query.
+ * Retrieve the most relevant approved passages for a natural-language query
+ * using MongoDB Atlas Vector Search (`rag_chunks_vector`).
  *
  * @param {string} query  – the user's question
  * @returns {Promise<Array<{text, citation, score, sourceName}>>}
  *   Empty array means "insufficient approved material".
  */
 export async function retrieveRelevantChunks(query) {
-  // 1. Get approved source IDs.
+  // 1. Get approved source IDs first so unapproved corpora are never searched
+  //    and we avoid embedding queries unnecessarily when nothing is approved.
   const approvedSources = await RagSource.find(
     { approvalStatus: "approved" },
     {
       _id: 1,
       name: 1,
-      updatedAt: 1,
-      textChecksum: 1,
       embeddingProvider: 1,
       embeddingModel: 1,
       embeddingDimension: 1,
@@ -98,87 +105,94 @@ export async function retrieveRelevantChunks(query) {
   ).lean();
 
   if (approvedSources.length === 0) {
-    clearRetrievalCache();
     return [];
   }
 
   const approvedIds = approvedSources.map((s) => s._id);
+  const approvedIdSet = new Set(approvedIds.map((id) => id.toString()));
   const sourceNameMap = Object.fromEntries(
     approvedSources.map((s) => [s._id.toString(), s.name])
   );
-  const sourceSig = approvedSources
-    .map(
-      (s) =>
-        `${s._id}:${s.textChecksum ?? ""}:${s.updatedAt?.getTime?.() ?? s.updatedAt ?? ""}:${s.embeddingProvider ?? ""}:${s.embeddingModel ?? ""}:${s.embeddingDimension ?? ""}`
-    )
-    .sort()
-    .join("|");
 
-  const eligibleFilter = {
-    sourceId: { $in: approvedIds },
-    flagged: false,
-    "embedding.0": { $exists: true },
-  };
-
-  // 2. Check lightweight chunk metadata first so rebuilds / re-embeddings
-  //    always invalidate cachedChunks even if RagSource metadata is unchanged.
-  const metaRows = await RagChunk.find(eligibleFilter, {
-    _id: 1,
-    updatedAt: 1,
-    embeddingProvider: 1,
-    embeddingModel: 1,
-    embeddingDimension: 1,
-  }).lean();
-
-  if (metaRows.length === 0) {
-    clearRetrievalCache();
-    return [];
-  }
-
-  const chunkSig = metaRows
-    .map(
-      (c, idx) =>
-        `${c._id ?? idx}:${c.updatedAt?.getTime?.() ?? c.updatedAt ?? ""}:${c.embeddingProvider ?? ""}:${c.embeddingModel ?? ""}:${c.embeddingDimension ?? ""}`
-    )
-    .sort()
-    .join(",");
-  const nextCacheKey = `${sourceSig}||${metaRows.length}||${chunkSig}`;
-
-  if (cachedKey !== nextCacheKey) {
-    cachedChunks = await RagChunk.find(eligibleFilter, {
-      text: 1,
-      citation: 1,
-      sourceId: 1,
-      embedding: 1,
-      embeddingProvider: 1,
-      embeddingModel: 1,
-      embeddingDimension: 1,
-    }).lean();
-    cachedKey = nextCacheKey;
-  }
-
-  if (cachedChunks.length === 0) return [];
-
-  // 3. Embed the query and verify compatibility with stored vectors.
+  // 2. Embed the query via getEmbedding (3,072-dim Gemini embeddings by default)
+  //    and verify active dimension/source compatibility.
   const activeConfig = getEmbeddingConfig();
   const queryVec = await getEmbedding(query);
 
-  // 4. Score every chunk after verifying provider/model/dimension compatibility.
-  const scored = cachedChunks
-    .map((chunk) => {
-      assertCompatibleChunkEmbedding(chunk, activeConfig, queryVec.length);
-      return {
-        text: chunk.text,
-        citation: chunk.citation,
-        sourceName: sourceNameMap[chunk.sourceId.toString()] ?? "Unknown source",
-        score: cosineSimilarity(queryVec, chunk.embedding),
-      };
-    })
-    .filter((c) => c.score >= MIN_SCORE)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, TOP_K);
+  if (!Array.isArray(queryVec) || queryVec.length === 0) {
+    throw new Error("Invalid empty query embedding vector.");
+  }
+  if (activeConfig.dimension && queryVec.length !== activeConfig.dimension) {
+    throw new Error(
+      `Query embedding dimension mismatch: expected ${activeConfig.dimension} dimensions for ${activeConfig.model}, got ${queryVec.length}.`
+    );
+  }
 
-  return scored;
+  for (const source of approvedSources) {
+    assertCompatibleMetadata(source, activeConfig, queryVec.length, "source");
+  }
+
+  // 3. Query Atlas Vector Search index `rag_chunks_vector` on RagChunk with
+  //    pre-filtering for approved RagSource IDs and `flagged: false`.
+  const pipeline = [
+    {
+      $vectorSearch: {
+        index: VECTOR_INDEX_NAME,
+        path: "embedding",
+        queryVector: queryVec,
+        numCandidates: NUM_CANDIDATES,
+        limit: TOP_K,
+        filter: {
+          sourceId: { $in: approvedIds },
+          flagged: false,
+        },
+      },
+    },
+    {
+      $project: {
+        _id: 1,
+        text: 1,
+        citation: 1,
+        sourceId: 1,
+        flagged: 1,
+        embeddingProvider: 1,
+        embeddingModel: 1,
+        embeddingDimension: 1,
+        score: { $meta: "vectorSearchScore" },
+      },
+    },
+  ];
+
+  const candidates = await RagChunk.aggregate(pipeline);
+  if (!Array.isArray(candidates) || candidates.length === 0) {
+    return [];
+  }
+
+  // 4. Verify embedding metadata compatibility, enforce legal-safety filters
+  //    as defense in depth, apply MIN_SCORE threshold, and preserve result shape.
+  const results = [];
+  for (const chunk of candidates) {
+    assertCompatibleMetadata(chunk, activeConfig, queryVec.length, "chunk");
+
+    const sourceIdStr = chunk.sourceId?.toString?.() ?? String(chunk.sourceId ?? "");
+    if (!approvedIdSet.has(sourceIdStr) || chunk.flagged === true) {
+      continue;
+    }
+
+    const score = typeof chunk.score === "number" ? chunk.score : 0;
+    if (score < MIN_SCORE || typeof chunk.text !== "string" || !chunk.text) {
+      continue;
+    }
+
+    results.push({
+      text: chunk.text,
+      citation: chunk.citation,
+      sourceName: sourceNameMap[sourceIdStr] ?? "Unknown source",
+      score,
+    });
+  }
+
+  return results.sort((a, b) => b.score - a.score).slice(0, TOP_K);
 }
 
 export { cosineSimilarity };

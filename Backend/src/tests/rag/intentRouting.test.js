@@ -21,7 +21,6 @@ import { routeChatMessage } from "../../services/rag/intentRouter.service.js";
 import { chatWithAI } from "../../modules/chatbot/chatbot.controller.js";
 import RagSource from "../../models/rag/RagSource.model.js";
 import RagChunk from "../../models/rag/RagChunk.model.js";
-import { mockEmbed } from "../../services/rag/embed.service.js";
 import { clearRetrievalCache } from "../../services/rag/retrieval.service.js";
 
 function withEnv(vars, fn) {
@@ -423,19 +422,20 @@ describe("intentRouter routing behavior", () => {
           }],
         }));
 
-        t.mock.method(RagChunk, "find", () => ({
-          lean: async () => [{
+        t.mock.method(RagChunk, "aggregate", async (pipeline) => {
+          assert.equal(pipeline[0]?.$vectorSearch?.index, "rag_chunks_vector");
+          return [{
             _id: "art21",
-            updatedAt: new Date(2000),
             sourceId: "src1",
+            flagged: false,
             text: "21. Protection of life and personal liberty.—No person shall be deprived of his life or personal liberty except according to procedure established by law.",
             citation: { raw: "Part III, Article 21", part: "III", article: "21", clause: null, schedule: null },
-            embedding: mockEmbed(question),
             embeddingProvider: "mock",
             embeddingModel: "mock-char-3072",
             embeddingDimension: 3072,
-          }],
-        }));
+            score: 0.94,
+          }];
+        });
 
         let statusCode = null;
         let payload = null;

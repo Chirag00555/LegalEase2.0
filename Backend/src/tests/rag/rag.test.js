@@ -804,15 +804,15 @@ import RagSource from "../../models/rag/RagSource.model.js";
 import RagChunk from "../../models/rag/RagChunk.model.js";
 import { approveSource, getSourceStatus } from "../../services/rag/approval.service.js";
 
-describe("retrieval cache invalidation, embedding compatibility, approval gate, and refusal", () => {
+describe("Atlas Vector Search retrieval, compatibility checks, approval gate, and refusal", () => {
 
-  test("retrieveRelevantChunks queries only approved sources and unflagged chunks", async (t) => {
+  test("retrieveRelevantChunks queries rag_chunks_vector with approved RagSource IDs, flagged=false, and 3072-dim queryVector", async (t) => {
     clearRetrievalCache();
     const prevProvider = process.env.EMBEDDING_PROVIDER;
     process.env.EMBEDDING_PROVIDER = "mock";
 
     let capturedSourceFilter = null;
-    let capturedChunkFilter = null;
+    let capturedPipeline = null;
 
     t.mock.method(RagSource, "find", (filter) => {
       capturedSourceFilter = filter;
@@ -820,22 +820,6 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
         lean: async () => [{
           _id: "src1",
           name: "Constitution of India (English)",
-          textChecksum: "abc",
-          updatedAt: new Date(1000),
-        }],
-      };
-    });
-
-    t.mock.method(RagChunk, "find", (filter) => {
-      capturedChunkFilter = filter;
-      return {
-        lean: async () => [{
-          _id: "c1",
-          updatedAt: new Date(2000),
-          sourceId: "src1",
-          text: "India, that is Bharat, shall be a Union of States.",
-          citation: { raw: "Part I, Article 1", part: "I", article: "1", clause: null, schedule: null },
-          embedding: mockEmbed("What is Article 1 Union of States?"),
           embeddingProvider: "mock",
           embeddingModel: "mock-char-3072",
           embeddingDimension: 3072,
@@ -843,12 +827,46 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
       };
     });
 
+    t.mock.method(RagChunk, "aggregate", async (pipeline) => {
+      capturedPipeline = pipeline;
+      return [{
+        _id: "c1",
+        sourceId: "src1",
+        flagged: false,
+        text: "India, that is Bharat, shall be a Union of States.",
+        citation: { raw: "Part I, Article 1", part: "I", article: "1", clause: null, schedule: null },
+        embeddingProvider: "mock",
+        embeddingModel: "mock-char-3072",
+        embeddingDimension: 3072,
+        score: 0.92,
+      }];
+    });
+
     try {
       const results = await retrieveRelevantChunks("What is Article 1 Union of States?");
       assert.deepEqual(capturedSourceFilter, { approvalStatus: "approved" });
-      assert.equal(capturedChunkFilter.flagged, false);
-      assert.equal(results.length, 1);
-      assert.equal(results[0].citation.raw, "Part I, Article 1");
+
+      assert.ok(Array.isArray(capturedPipeline) && capturedPipeline.length >= 2);
+      const vs = capturedPipeline[0].$vectorSearch;
+      assert.ok(vs, "first aggregation stage must be $vectorSearch");
+      assert.equal(vs.index, "rag_chunks_vector");
+      assert.equal(vs.path, "embedding");
+      assert.equal(vs.queryVector.length, 3072);
+      assert.ok(vs.numCandidates >= vs.limit);
+      assert.deepEqual(vs.filter, {
+        sourceId: { $in: ["src1"] },
+        flagged: false,
+      });
+
+      const proj = capturedPipeline[1].$project;
+      assert.deepEqual(proj.score, { $meta: "vectorSearchScore" });
+
+      assert.deepEqual(results, [{
+        text: "India, that is Bharat, shall be a Union of States.",
+        citation: { raw: "Part I, Article 1", part: "I", article: "1", clause: null, schedule: null },
+        sourceName: "Constitution of India (English)",
+        score: 0.92,
+      }]);
     } finally {
       clearRetrievalCache();
       if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
@@ -856,7 +874,7 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
     }
   });
 
-  test("invalidates retrieval cache when chunks are rebuilt or re-embedded while RagSource metadata stays unchanged", async (t) => {
+  test("queries live Atlas Vector Search on each request so rebuilt or re-embedded chunks take effect immediately", async (t) => {
     clearRetrievalCache();
     const prevProvider = process.env.EMBEDDING_PROVIDER;
     process.env.EMBEDDING_PROVIDER = "mock";
@@ -864,91 +882,58 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
     const fixedSource = [{
       _id: "src1",
       name: "Constitution of India (English)",
-      textChecksum: "same-checksum",
-      updatedAt: new Date(1000),
+      embeddingProvider: "mock",
+      embeddingModel: "mock-char-3072",
+      embeddingDimension: 3072,
     }];
 
-    // Simulate MongoDB storing chunks that change across rebuild / re-embed
-    // while `fixedSource` stays identical.
     let dbChunks = [
       {
         _id: "chunk-v1",
-        updatedAt: new Date(2000),
         sourceId: "src1",
+        flagged: false,
         text: "Original passage before rebuild",
         citation: { raw: "Part I, Article 1" },
-        embedding: mockEmbed("Query matching original"),
         embeddingProvider: "mock",
         embeddingModel: "mock-char-3072",
         embeddingDimension: 3072,
+        score: 0.88,
       },
     ];
-    let fullFetches = 0;
+    let aggregateCalls = 0;
 
     t.mock.method(RagSource, "find", () => ({
       lean: async () => fixedSource,
     }));
 
-    t.mock.method(RagChunk, "find", (_filter, projection) => ({
-      lean: async () => {
-        if (projection && projection.text) {
-          fullFetches++;
-          return dbChunks;
-        }
-        return dbChunks.map((c) => ({
-          _id: c._id,
-          updatedAt: c.updatedAt,
-          embeddingProvider: c.embeddingProvider,
-          embeddingModel: c.embeddingModel,
-          embeddingDimension: c.embeddingDimension,
-        }));
-      },
-    }));
+    t.mock.method(RagChunk, "aggregate", async () => {
+      aggregateCalls++;
+      return dbChunks;
+    });
 
     try {
-      // 1st call: cold cache -> loads chunk-v1.
       const r1 = await retrieveRelevantChunks("Query matching original");
       assert.equal(r1.length, 1);
       assert.equal(r1[0].text, "Original passage before rebuild");
-      assert.equal(fullFetches, 1);
+      assert.equal(aggregateCalls, 1);
 
-      // 2nd call with unchanged chunks: hits cache (no second full fetch).
-      const r2 = await retrieveRelevantChunks("Query matching original");
-      assert.equal(r2[0].text, "Original passage before rebuild");
-      assert.equal(fullFetches, 1);
-
-      // Rebuild chunks (new _id, same RagSource metadata!)
       dbChunks = [
         {
           _id: "chunk-v2",
-          updatedAt: new Date(2000),
           sourceId: "src1",
+          flagged: false,
           text: "Rebuilt passage after 02_chunk",
           citation: { raw: "Part I, Article 1" },
-          embedding: mockEmbed("Query matching rebuilt"),
           embeddingProvider: "mock",
           embeddingModel: "mock-char-3072",
           embeddingDimension: 3072,
+          score: 0.91,
         },
       ];
-      const r3 = await retrieveRelevantChunks("Query matching rebuilt");
-      assert.equal(r3.length, 1);
-      assert.equal(r3[0].text, "Rebuilt passage after 02_chunk");
-      assert.equal(fullFetches, 2);
-
-      // Re-embed same chunk _id in place (bumped updatedAt, same RagSource metadata!)
-      dbChunks = [
-        {
-          ...dbChunks[0],
-          updatedAt: new Date(3000),
-          text: "Re-embedded passage text",
-          embedding: mockEmbed("Query matching re-embedded"),
-        },
-      ];
-      const r4 = await retrieveRelevantChunks("Query matching re-embedded");
-      assert.equal(r4.length, 1);
-      assert.equal(r4[0].text, "Re-embedded passage text");
-      assert.equal(fullFetches, 3);
+      const r2 = await retrieveRelevantChunks("Query matching rebuilt");
+      assert.equal(r2.length, 1);
+      assert.equal(r2[0].text, "Rebuilt passage after 02_chunk");
+      assert.equal(aggregateCalls, 2);
     } finally {
       clearRetrievalCache();
       if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
@@ -963,24 +948,23 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
     const fixedSource = [{
       _id: "src1",
       name: "Constitution of India (English)",
-      textChecksum: "abc",
-      updatedAt: new Date(1000),
     }];
 
     let currentChunks = [];
     t.mock.method(RagSource, "find", () => ({ lean: async () => fixedSource }));
-    t.mock.method(RagChunk, "find", () => ({ lean: async () => currentChunks }));
+    t.mock.method(RagChunk, "aggregate", async () => currentChunks);
 
     try {
       // Case A: vector dimension mismatch (e.g., 768-dim stored vs 3072-dim query)
-      clearRetrievalCache();
       currentChunks = [{
         _id: "c-dim",
-        updatedAt: new Date(1),
         sourceId: "src1",
+        flagged: false,
         text: "Legacy 768-dim passage",
         citation: { raw: "Part III, Article 14" },
         embedding: new Array(768).fill(0.1),
+        embeddingDimension: 768,
+        score: 0.9,
       }];
       await assert.rejects(
         () => retrieveRelevantChunks("equality before law"),
@@ -988,17 +972,16 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
       );
 
       // Case B: embedding provider mismatch
-      clearRetrievalCache();
       currentChunks = [{
         _id: "c-prov",
-        updatedAt: new Date(2),
         sourceId: "src1",
+        flagged: false,
         text: "Google-embedded passage queried under mock provider",
         citation: { raw: "Part III, Article 14" },
-        embedding: mockEmbed("equality before law"),
         embeddingProvider: "google",
         embeddingModel: "gemini-embedding-001",
         embeddingDimension: 3072,
+        score: 0.9,
       }];
       await assert.rejects(
         () => retrieveRelevantChunks("equality before law"),
@@ -1006,17 +989,16 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
       );
 
       // Case C: embedding model mismatch
-      clearRetrievalCache();
       currentChunks = [{
         _id: "c-model",
-        updatedAt: new Date(3),
         sourceId: "src1",
+        flagged: false,
         text: "Old model passage",
         citation: { raw: "Part III, Article 14" },
-        embedding: mockEmbed("equality before law"),
         embeddingProvider: "mock",
         embeddingModel: "old-mock-v0",
         embeddingDimension: 3072,
+        score: 0.9,
       }];
       await assert.rejects(
         () => retrieveRelevantChunks("equality before law"),
@@ -1026,6 +1008,134 @@ describe("retrieval cache invalidation, embedding compatibility, approval gate, 
       clearRetrievalCache();
       if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
       else process.env.EMBEDDING_PROVIDER = prevProvider;
+    }
+  });
+
+  test("enforces MIN_SCORE threshold, descending order, and approved/unflagged defense-in-depth filtering", async (t) => {
+    const prevProvider = process.env.EMBEDDING_PROVIDER;
+    process.env.EMBEDDING_PROVIDER = "mock";
+
+    t.mock.method(RagSource, "find", () => ({
+      lean: async () => [{ _id: "src1", name: "Constitution of India (English)" }],
+    }));
+
+    t.mock.method(RagChunk, "aggregate", async () => [
+      {
+        _id: "low",
+        sourceId: "src1",
+        flagged: false,
+        text: "Low-score noise chunk.",
+        citation: { raw: "Part I, Article 2" },
+        score: 0.42,
+      },
+      {
+        _id: "flagged-leak",
+        sourceId: "src1",
+        flagged: true,
+        text: "Flagged passage must never be returned.",
+        citation: { raw: "Part III, Article 14" },
+        score: 0.99,
+      },
+      {
+        _id: "unapproved-src",
+        sourceId: "src-unapproved",
+        flagged: false,
+        text: "Unapproved source passage must never be returned.",
+        citation: { raw: "Part III, Article 15" },
+        score: 0.98,
+      },
+      {
+        _id: "good-2",
+        sourceId: "src1",
+        flagged: false,
+        text: "Article 19 freedom of speech.",
+        citation: { raw: "Part III, Article 19" },
+        score: 0.74,
+      },
+      {
+        _id: "good-1",
+        sourceId: "src1",
+        flagged: false,
+        text: "Article 21 protection of life.",
+        citation: { raw: "Part III, Article 21" },
+        score: 0.91,
+      },
+    ]);
+
+    try {
+      const results = await retrieveRelevantChunks("fundamental rights");
+      assert.equal(results.length, 2);
+      assert.deepEqual(
+        results.map((r) => [r.citation.raw, r.score]),
+        [
+          ["Part III, Article 21", 0.91],
+          ["Part III, Article 19", 0.74],
+        ]
+      );
+    } finally {
+      if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = prevProvider;
+    }
+  });
+
+  test("preserves 3,072-dim Gemini getEmbedding(query) call when running Atlas Vector Search", async (t) => {
+    const prevProvider = process.env.EMBEDDING_PROVIDER;
+    const prevKey = process.env.GOOGLE_AI_API_KEY;
+    const prevModel = process.env.GOOGLE_EMBEDDING_MODEL;
+    process.env.EMBEDDING_PROVIDER = "google";
+    process.env.GOOGLE_AI_API_KEY = "test-google-key";
+    delete process.env.GOOGLE_EMBEDDING_MODEL;
+
+    const fakeGeminiVec = new Array(3072).fill(0.01);
+    let capturedFetchUrl = null;
+    let capturedVectorLength = null;
+
+    t.mock.method(globalThis, "fetch", async (url) => {
+      capturedFetchUrl = String(url);
+      return new Response(
+        JSON.stringify({ embedding: { values: fakeGeminiVec } }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    });
+
+    t.mock.method(RagSource, "find", () => ({
+      lean: async () => [{
+        _id: "src1",
+        name: "Constitution of India (English)",
+        embeddingProvider: "google",
+        embeddingModel: "gemini-embedding-001",
+        embeddingDimension: 3072,
+      }],
+    }));
+
+    t.mock.method(RagChunk, "aggregate", async (pipeline) => {
+      capturedVectorLength = pipeline[0].$vectorSearch.queryVector.length;
+      return [{
+        _id: "art21",
+        sourceId: "src1",
+        flagged: false,
+        text: "Protection of life and personal liberty.",
+        citation: { raw: "Part III, Article 21" },
+        embeddingProvider: "google",
+        embeddingModel: "gemini-embedding-001",
+        embeddingDimension: 3072,
+        score: 0.89,
+      }];
+    });
+
+    try {
+      const results = await retrieveRelevantChunks("What is right to life?");
+      assert.match(capturedFetchUrl, /gemini-embedding-001:embedContent/);
+      assert.equal(capturedVectorLength, 3072);
+      assert.equal(results.length, 1);
+      assert.equal(results[0].score, 0.89);
+    } finally {
+      if (prevProvider === undefined) delete process.env.EMBEDDING_PROVIDER;
+      else process.env.EMBEDDING_PROVIDER = prevProvider;
+      if (prevKey === undefined) delete process.env.GOOGLE_AI_API_KEY;
+      else process.env.GOOGLE_AI_API_KEY = prevKey;
+      if (prevModel === undefined) delete process.env.GOOGLE_EMBEDDING_MODEL;
+      else process.env.GOOGLE_EMBEDDING_MODEL = prevModel;
     }
   });
 
